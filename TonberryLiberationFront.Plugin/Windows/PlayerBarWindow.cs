@@ -1,7 +1,6 @@
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
-using System.Collections.Generic;
 using System.Numerics;
 
 namespace TonberryLiberationFront.Plugin.Windows;
@@ -14,19 +13,29 @@ public class PlayerBarWindow : HudWidgetWindow
     {
     }
 
+    public override bool DrawConditions()
+    {
+        if (!base.DrawConditions()) return false;
+        if (!Plugin.Config.ShowDedicatedPlayerOrb && !Plugin.Config.EditMode) return false;
+        return true;
+    }
+
     protected override void PreDrawWidget()
     {
+        float scale = Plugin.Config.UiScale;
+        Vector2 baseSize = new Vector2(200, 200) * scale;
+
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(200, 200),
-            MaximumSize = new Vector2(200, 200),
+            MinimumSize = baseSize,
+            MaximumSize = baseSize,
         };
 
         if (Plugin.Config.LockPlayerBar && !Plugin.Config.EditMode)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
 
-        Dalamud.Interface.Utility.ImGuiHelpers.ForceNextWindowMainViewport();
-        ImGui.SetNextWindowSize(new Vector2(200, 200) * Plugin.Config.UiScale, ImGuiCond.Always);
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowSize(baseSize, ImGuiCond.Always);
 
         if (WindowManager.ForceReposition > 0)
             ImGui.SetNextWindowPos(Plugin.Config.PlayerBarPosition, ImGuiCond.Always);
@@ -41,17 +50,20 @@ public class PlayerBarWindow : HudWidgetWindow
     protected override void DrawWidget()
     {
         var me = Plugin.Objects.LocalPlayer;
-        if (me is null) return;
+        if (me is null && !Plugin.Config.EditMode) return;
 
-        var entry = KhRosterEntry.FromLocalPlayer(me, isTarget: false);
+        var entry = me != null 
+            ? KhRosterEntry.FromLocalPlayer(me, isTarget: false)
+            : new KhRosterEntry { Name = "Refia Rakkiri", JobAbbr = "PLD", Level = 100, Role = KhRole.Tank, Hp = 142000, HpMax = 142000, Mp = 10000, MpMax = 10000, IsLocal = true };
         
         var pos = ImGui.GetCursorScreenPos();
-        renderer.DrawPlayerFrame(pos, entry);
+        float scale = Plugin.Config.UiScale;
+        renderer.DrawPlayerFrame(pos, entry, scale);
 
-        if (!Plugin.Config.EditMode)
+        if (!Plugin.Config.EditMode && entry.EntityId != 0)
         {
             ImGui.SetCursorScreenPos(pos);
-            ImGui.InvisibleButton($"##khplayer", new Vector2(200, 200), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+            ImGui.InvisibleButton($"##khplayer", new Vector2(200, 200) * scale, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             
             if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
                 OnActivateSelf(entry);

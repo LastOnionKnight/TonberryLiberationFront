@@ -2,6 +2,7 @@ using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Component.GUI;
 using Glasswork;
 using Glasswork.Dalamud;
 using TonberryLiberationFront.Plugin.Windows;
@@ -29,6 +30,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] public static IObjectTable           Objects          { get; private set; } = null!;
     [PluginService] public static ITargetManager         Targets          { get; private set; } = null!;
     [PluginService] public static IChatGui              Chat             { get; private set; } = null!;
+    [PluginService] public static IGameGui               GameGui          { get; private set; } = null!;
 
     public static Configuration Config { get; private set; } = null!;
     public static GlassworkHost GlassworkHost { get; private set; } = null!;
@@ -51,6 +53,8 @@ public sealed class Plugin : IDalamudPlugin
         PluginInterface.UiBuilder.OpenConfigUi += () => WindowMgr.Config.Toggle();
         PluginInterface.UiBuilder.OpenMainUi += () => Config.Enabled = !Config.Enabled;
 
+        Framework.Update += OnFrameworkUpdate;
+
         CommandManager.AddHandler(TlfCommand, new CommandInfo(OnTlfCommand)
         {
             HelpMessage = "TLF options: /tlf (toggle), /tlf layout (edit mode), /tlf config (settings)"
@@ -71,6 +75,31 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         Log.Info($"[{Name}] loaded. Enabled={Config.Enabled}.");
+    }
+
+    private unsafe void OnFrameworkUpdate(IFramework framework)
+    {
+        UpdateVanillaPartyListVisibility();
+    }
+
+    public static unsafe void UpdateVanillaPartyListVisibility()
+    {
+        if (Config == null || GameGui == null) return;
+
+        bool shouldHide = Config.Enabled && Config.HideVanillaPartyList;
+        var addonPtr = GameGui.GetAddonByName("_PartyList");
+        var addon = (AtkUnitBase*)(nint)addonPtr;
+        if (addon != null)
+        {
+            if (shouldHide && addon->IsVisible)
+            {
+                addon->IsVisible = false;
+            }
+            else if (!shouldHide && !addon->IsVisible)
+            {
+                addon->IsVisible = true;
+            }
+        }
     }
 
     private void OnTlfCommand(string cmd, string args)
@@ -133,8 +162,24 @@ public sealed class Plugin : IDalamudPlugin
         Chat.Print("(copied to clipboard)");
     }
 
-    public void Dispose()
+    public unsafe void Dispose()
     {
+        Framework.Update -= OnFrameworkUpdate;
+
+        // Restore vanilla party list upon unloading
+        try
+        {
+            var addonPtr = GameGui.GetAddonByName("_PartyList");
+            var addon = (AtkUnitBase*)(nint)addonPtr;
+            if (addon != null && !addon->IsVisible)
+            {
+                addon->IsVisible = true;
+            }
+        }
+        catch
+        {
+        }
+
         PluginInterface.UiBuilder.Draw -= WindowMgr.Draw;
         CommandManager.RemoveHandler(TlfCommand);
         CommandManager.RemoveHandler(ToggleCommand);
@@ -145,4 +190,3 @@ public sealed class Plugin : IDalamudPlugin
         Assets.Dispose();
     }
 }
-
