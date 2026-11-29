@@ -2,6 +2,8 @@ using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using Glasswork;
+using Glasswork.Dalamud;
 using TonberryLiberationFront.Plugin.Windows;
 using System;
 using Dalamud.Bindings.ImGui;
@@ -29,6 +31,7 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] public static IChatGui              Chat             { get; private set; } = null!;
 
     public static Configuration Config { get; private set; } = null!;
+    public static GlassworkHost GlassworkHost { get; private set; } = null!;
     public static WindowManager WindowMgr { get; private set; } = null!;
     public static AssetLoader Assets { get; private set; } = null!;
 
@@ -37,6 +40,10 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.Create<Plugin>();
         
         Config = Configuration.Load();
+        GlassworkHost = new GlassworkHost(PluginInterface, Log);
+        GlassworkHost.Look = Look.Eorzea();
+        GlassworkHost.FollowGameTheme = true;
+
         Assets = new AssetLoader(Textures, Log, PluginInterface.AssemblyLocation.DirectoryName!);
         WindowMgr = new WindowManager();
 
@@ -134,6 +141,7 @@ public sealed class Plugin : IDalamudPlugin
         CommandManager.RemoveHandler(ConfigCommand);
         CommandManager.RemoveHandler(InfoCommand);
         WindowMgr.Dispose();
+        GlassworkHost.Dispose();
         Assets.Dispose();
     }
 }

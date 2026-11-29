@@ -10,10 +10,23 @@ public class ConfigWindow : Window
     {
         IsOpen = false;
         Size = new Vector2(420, 0);
+        Flags = WindowChrome.Flags(Plugin.GlassworkHost.Look, ImGuiWindowFlags.AlwaysAutoResize);
+    }
+
+    public override void PreDraw()
+    {
+        WindowChrome.Push(Plugin.GlassworkHost.Look);
+    }
+
+    public override void PostDraw()
+    {
+        WindowChrome.Pop(Plugin.GlassworkHost.Look);
     }
 
     public override void Draw()
     {
+        WindowChrome.DrawBody(Plugin.GlassworkHost.Look);
+
         var cfg = Plugin.Config;
         bool dirty = false;
 
