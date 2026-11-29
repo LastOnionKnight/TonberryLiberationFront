@@ -46,7 +46,15 @@ public abstract class HudWidgetWindow : Window
 
     public override void Draw()
     {
-        DrawWidget();
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
+        try
+        {
+            DrawWidget();
+        }
+        finally
+        {
+            ImGui.PopStyleVar();
+        }
 
         if (Plugin.Config.EditMode)
         {

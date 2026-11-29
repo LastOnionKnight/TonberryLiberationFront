@@ -21,34 +21,98 @@ public sealed class KhRenderer
         
         float rOuter = 88f * scale;
         float rArc   = 76f * scale;
-        float rPort  = 62f * scale;
+        float rMp    = 66f * scale;
+        float rPort  = 58f * scale;
+
+        // Update Ghost HP for the player orb
+        float dt = ImGui.GetIO().DeltaTime;
+        if (m.EntityId != 0)
+        {
+            float currentHp = m.HpFraction;
+            if (!ghostHpMap.TryGetValue(m.EntityId, out float ghost))
+            {
+                ghostHpMap[m.EntityId] = currentHp;
+            }
+            else if (currentHp < ghost)
+            {
+                ghostHpMap[m.EntityId] = Math.Max(currentHp, ghost - dt * 0.45f);
+            }
+            else
+            {
+                ghostHpMap[m.EntityId] = currentHp;
+            }
+        }
+        float ghostHp = ghostHpMap.TryGetValue(m.EntityId, out var gVal) ? gVal : m.HpFraction;
 
         // 1. Decorative Ember Rings
         var emberColor = ImGui.GetColorU32(Plugin.Config.Accent);
         dl.AddCircle(center, rOuter, emberColor, 64, 1.5f);
-        dl.AddCircle(center, rOuter + 4f * scale, ImGui.GetColorU32(new Vector4(Plugin.Config.Accent.X, Plugin.Config.Accent.Y, Plugin.Config.Accent.Z, 0.4f)), 64, 1.0f);
+        dl.AddCircle(center, rOuter + 3f * scale, ImGui.GetColorU32(new Vector4(Plugin.Config.Accent.X, Plugin.Config.Accent.Y, Plugin.Config.Accent.Z, 0.4f)), 64, 1.0f);
 
-        // 2. HP Arc (Background & Fill)
-        var hpBg = ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.09f, 0.85f));
-        var hpFill = ImGui.GetColorU32(SolidHpColor(m.HpFraction));
-        
-        float radMin = 138f * (MathF.PI / 180f);
-        float radMax = 418f * (MathF.PI / 180f);
-        float sweep = radMax - radMin;
-        float currentFillRad = radMin + (sweep * m.HpFraction);
+        // 2. Full Circular HP Track (Always 100% complete, fully-rendered continuous circle)
+        var hpBg = ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.09f, 0.90f));
+        dl.AddCircle(center, rArc, hpBg, 64, 11f * scale);
+        dl.AddCircle(center, rArc + 5.5f * scale, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.6f)), 64, 1.0f);
+        dl.AddCircle(center, rArc - 5.5f * scale, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.6f)), 64, 1.0f);
 
-        // Background arc
-        dl.PathArcTo(center, rArc, radMin, radMax, 64);
-        dl.PathStroke(hpBg, ImDrawFlags.None, 11f * scale);
+        float startAngle = -MathF.PI / 2f; // Top (12 o'clock)
+        float sweep = MathF.PI * 2f;       // Full 360-degree sweep
 
-        // Fill arc
-        if (m.HpFraction > 0)
+        // Ghost HP Arc (smooth trailing damage bar in amber/yellow)
+        if (Plugin.Config.UseGhostHp && ghostHp > m.HpFraction)
         {
-            dl.PathArcTo(center, rArc, radMin, currentFillRad, 64);
-            dl.PathStroke(hpFill, ImDrawFlags.None, 11f * scale);
+            var ghostCol = ImGui.GetColorU32(new Vector4(1.0f, 0.72f, 0.20f, 0.85f));
+            if (ghostHp >= 0.999f)
+            {
+                dl.AddCircle(center, rArc, ghostCol, 64, 11f * scale);
+            }
+            else
+            {
+                dl.PathArcTo(center, rArc, startAngle, startAngle + sweep * ghostHp, 64);
+                dl.PathStroke(ghostCol, ImDrawFlags.None, 11f * scale);
+            }
         }
 
-        // 3. Center Portrait
+        // Live HP Fill Arc
+        if (m.HpFraction > 0f)
+        {
+            var hpFill = ImGui.GetColorU32(SolidHpColor(m.HpFraction));
+            if (m.HpFraction >= 0.999f)
+            {
+                // Full complete 360-degree continuous glowing circle
+                dl.AddCircle(center, rArc, hpFill, 64, 11f * scale);
+            }
+            else
+            {
+                dl.PathArcTo(center, rArc, startAngle, startAngle + sweep * m.HpFraction, 64);
+                dl.PathStroke(hpFill, ImDrawFlags.None, 11f * scale);
+            }
+        }
+
+        // 3. Concentric MP Ring (Electric Blue)
+        if (Plugin.Config.ShowMpBar)
+        {
+            var mpBg = ImGui.GetColorU32(new Vector4(0.02f, 0.05f, 0.12f, 0.85f));
+            dl.AddCircle(center, rMp, mpBg, 64, 5f * scale);
+            dl.AddCircle(center, rMp + 2.5f * scale, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.5f)), 64, 1.0f);
+            dl.AddCircle(center, rMp - 2.5f * scale, ImGui.GetColorU32(new Vector4(0f, 0f, 0f, 0.5f)), 64, 1.0f);
+
+            if (m.MpFraction > 0f)
+            {
+                var mpFill = ImGui.GetColorU32(Plugin.Config.ColorMp);
+                if (m.MpFraction >= 0.999f)
+                {
+                    dl.AddCircle(center, rMp, mpFill, 64, 5f * scale);
+                }
+                else
+                {
+                    dl.PathArcTo(center, rMp, startAngle, startAngle + sweep * m.MpFraction, 64);
+                    dl.PathStroke(mpFill, ImDrawFlags.None, 5f * scale);
+                }
+            }
+        }
+
+        // 4. Center Portrait
         string texKey;
         Vector4 glowBase;
         float pulseSpeed = 0f;
@@ -87,9 +151,9 @@ public sealed class KhRenderer
         glowBase.W *= alphaMult;
         var glowU32 = ImGui.GetColorU32(glowBase);
 
-        // Draw portrait orb background/glow
+        // Draw portrait orb background & circular glow
         dl.AddCircleFilled(center, rPort, ImGui.GetColorU32(new Vector4(0.02f, 0.03f, 0.06f, 1f)), 64);
-        dl.AddCircle(center, rPort, glowU32, 64, 3f * scale);
+        dl.AddCircle(center, rPort, glowU32, 64, 2.5f * scale);
 
         // Draw texture
         if (Plugin.Assets.Textures.TryGetValue(texKey, out var tex))
@@ -106,21 +170,19 @@ public sealed class KhRenderer
             }
         }
 
-        // 4. MP Bar (Linear bar below portrait)
-        if (Plugin.Config.ShowMpBar)
-        {
-            var mpY = center.Y + (rPort + 6f * scale);
-            var mpWidth = 90f * scale;
-            var mpRect = new Vector4(center.X - mpWidth / 2f, mpY, mpWidth, 7f * scale);
-            DrawMpBar(dl, mpRect, m);
-        }
-
-        // 5. Text overlays (HP percentage)
+        // 5. Text overlays (HP percentage pill)
         if (Plugin.Config.ShowHpPercent)
         {
             var hpTxt = $"{(int)(m.HpFraction * 100)}%";
             var hpSize = ImGui.CalcTextSize(hpTxt);
-            DrawTextWithOutline(dl, hpTxt, center - new Vector2(hpSize.X / 2f, -36f * scale), ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), ImGui.GetFontSize());
+            var txtPos = center - new Vector2(hpSize.X / 2f, -30f * scale);
+            
+            // Subtle frosted pill backing for crystal clear legibility
+            var pillPad = new Vector2(5f, 2f) * scale;
+            dl.AddRectFilled(txtPos - pillPad, txtPos + hpSize + pillPad, ImGui.GetColorU32(new Vector4(0.02f, 0.03f, 0.06f, 0.80f)), 4f);
+            dl.AddRect(txtPos - pillPad, txtPos + hpSize + pillPad, ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.18f)), 4f);
+
+            DrawTextWithOutline(dl, hpTxt, txtPos, ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), ImGui.GetFontSize());
         }
     }
 
