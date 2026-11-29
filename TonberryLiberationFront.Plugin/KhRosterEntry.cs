@@ -2,6 +2,7 @@
 using Dalamud.Game.ClientState.Party;
 using Dalamud.Game.ClientState.Objects.Types;
 using System;
+using System.Collections.Generic;
 
 namespace TonberryLiberationFront.Plugin;
 
@@ -10,6 +11,9 @@ public enum KhRole { Tank, Healer, Dps, Other }
 // Plain data record consumed by the renderer.
 public sealed class KhRosterEntry
 {
+    private static Lumina.Excel.ExcelSheet<Lumina.Excel.Sheets.Action>? actionSheet;
+    private static readonly Dictionary<uint, string> actionNameCache = new();
+
     public string Name { get; init; } = "-";
     public string JobAbbr { get; init; } = "???";
     public byte   Level { get; init; } = 0;
@@ -111,18 +115,26 @@ public sealed class KhRosterEntry
     private static string ResolveActionName(uint actionId)
     {
         if (actionId == 0) return "Casting";
+        if (actionNameCache.TryGetValue(actionId, out var cached)) return cached;
+
         try
         {
-            var sheet = Plugin.Data.GetExcelSheet<Lumina.Excel.Sheets.Action>();
-            if (sheet != null && sheet.TryGetRow(actionId, out var row))
+            actionSheet ??= Plugin.Data.GetExcelSheet<Lumina.Excel.Sheets.Action>();
+            if (actionSheet != null && actionSheet.TryGetRow(actionId, out var row))
             {
                 var actionName = row.Name.ExtractText();
-                if (!string.IsNullOrEmpty(actionName)) return actionName;
+                if (!string.IsNullOrEmpty(actionName))
+                {
+                    actionNameCache[actionId] = actionName;
+                    return actionName;
+                }
             }
         }
         catch
         {
         }
+
+        actionNameCache[actionId] = "Casting";
         return "Casting";
     }
 

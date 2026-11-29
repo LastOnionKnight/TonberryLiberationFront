@@ -37,6 +37,11 @@ public sealed class Plugin : IDalamudPlugin
     public static WindowManager WindowMgr { get; private set; } = null!;
     public static AssetLoader Assets { get; private set; } = null!;
 
+    private static DateTime lastAddonCheck = DateTime.MinValue;
+    private static short savedPartyListX = 0;
+    private static short savedPartyListY = 0;
+    private static bool isPartyListHidden = false;
+
     public Plugin(Dalamud.Plugin.IDalamudPluginInterface pluginInterface)
     {
         pluginInterface.Create<Plugin>();
@@ -86,18 +91,29 @@ public sealed class Plugin : IDalamudPlugin
     {
         if (Config == null || GameGui == null) return;
 
+        // Throttle to once every 500ms so we never lag the game
+        if ((DateTime.UtcNow - lastAddonCheck).TotalMilliseconds < 500) return;
+        lastAddonCheck = DateTime.UtcNow;
+
         bool shouldHide = Config.Enabled && Config.HideVanillaPartyList;
         var addonPtr = GameGui.GetAddonByName("_PartyList");
         var addon = (AtkUnitBase*)(nint)addonPtr;
         if (addon != null)
         {
-            if (shouldHide && addon->IsVisible)
+            if (shouldHide)
             {
-                addon->IsVisible = false;
+                if (addon->X != -9999)
+                {
+                    savedPartyListX = addon->X;
+                    savedPartyListY = addon->Y;
+                    addon->SetPosition(-9999, -9999);
+                    isPartyListHidden = true;
+                }
             }
-            else if (!shouldHide && !addon->IsVisible)
+            else if (isPartyListHidden)
             {
-                addon->IsVisible = true;
+                addon->SetPosition(savedPartyListX, savedPartyListY);
+                isPartyListHidden = false;
             }
         }
     }
@@ -169,11 +185,14 @@ public sealed class Plugin : IDalamudPlugin
         // Restore vanilla party list upon unloading
         try
         {
-            var addonPtr = GameGui.GetAddonByName("_PartyList");
-            var addon = (AtkUnitBase*)(nint)addonPtr;
-            if (addon != null && !addon->IsVisible)
+            if (isPartyListHidden)
             {
-                addon->IsVisible = true;
+                var addonPtr = GameGui.GetAddonByName("_PartyList");
+                var addon = (AtkUnitBase*)(nint)addonPtr;
+                if (addon != null)
+                {
+                    addon->SetPosition(savedPartyListX, savedPartyListY);
+                }
             }
         }
         catch

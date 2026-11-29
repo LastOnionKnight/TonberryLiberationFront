@@ -27,8 +27,6 @@ public sealed class WindowManager
 
     public void Draw()
     {
-        Plugin.GlassworkHost.BeginFrame();
-
         if (PendingClipboard != null)
         {
             ImGui.SetClipboardText(PendingClipboard);
@@ -58,8 +56,6 @@ public sealed class WindowManager
 
         System.Draw();
         if (ForceReposition > 0) ForceReposition--;
-
-        Plugin.GlassworkHost.EndFrame();
     }
 
     public void Dispose()

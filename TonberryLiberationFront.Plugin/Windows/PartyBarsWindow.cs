@@ -11,6 +11,7 @@ namespace TonberryLiberationFront.Plugin.Windows;
 public class PartyBarsWindow : HudWidgetWindow
 {
     private readonly KhRenderer renderer = new();
+    private List<KhRosterEntry> currentRoster = new();
 
     public PartyBarsWindow() : base("KH Party Bars##overlay", "party")
     {
@@ -32,11 +33,12 @@ public class PartyBarsWindow : HudWidgetWindow
 
     protected override void PreDrawWidget()
     {
+        currentRoster = BuildRoster();
+
         var scale = Plugin.Config.UiScale;
-        var members = BuildRoster();
         var rowH    = Plugin.Config.RowHeight;
         var rowGap  = Plugin.Config.RowGap;
-        var count   = Math.Max(1, members.Count);
+        var count   = Math.Max(1, currentRoster.Count);
         var width   = (Plugin.Config.RowWidth + 36f) * scale;
         var height  = (count * rowH + (count - 1) * rowGap + 24f) * scale;
 
@@ -64,10 +66,8 @@ public class PartyBarsWindow : HudWidgetWindow
 
     protected override void DrawWidget()
     {
-        var members = BuildRoster();
-        if (members.Count == 0 && !Plugin.Config.EditMode) return;
-
-        renderer.DrawRoster(members, OnActivateRow, OnContextMenu);
+        if (currentRoster.Count == 0 && !Plugin.Config.EditMode) return;
+        renderer.DrawRoster(currentRoster, OnActivateRow, OnContextMenu);
     }
 
     private unsafe void OnContextMenu(KhRosterEntry entry)
