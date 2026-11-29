@@ -44,7 +44,7 @@ public sealed class Plugin : IDalamudPlugin
 
     public Plugin(Dalamud.Plugin.IDalamudPluginInterface pluginInterface)
     {
-        pluginInterface.Create<Plugin>();
+        pluginInterface.Inject(this);
         
         Config = Configuration.Load();
         GlassworkHost = new GlassworkHost(PluginInterface, Log);

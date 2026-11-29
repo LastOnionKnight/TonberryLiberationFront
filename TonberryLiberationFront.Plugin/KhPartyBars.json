@@ -2,7 +2,7 @@
   "Author": "Refia Rakkiri · The Last Onion Knight",
   "Name": "Tonberry Liberation Front Suite",
   "InternalName": "KhPartyBars",
-  "AssemblyVersion": "2.0.0.1",
+  "AssemblyVersion": "2.0.0.3",
   "Description": "Tonberry Liberation Front UI Suite for FFXIV: player/party HUD surfaces, layout editing, configuration, shared assets, and the evolving TLF interface system.",
   "ApplicableVersion": "any",
   "Tags": ["UI", "Party", "HUD", "Theme", "Cosmetic"],
@@ -12,7 +12,7 @@
   "AcceptsFeedback": true,
   "DalamudApiLevel": 15,
   "LoadRequiredState": 0,
-  "CanUnloadAsync": true,
+  "CanUnloadAsync": false,
   "LoadPriority": 0,
-  "IsTestingExclusive": true
+  "IsTestingExclusive": false
 }
