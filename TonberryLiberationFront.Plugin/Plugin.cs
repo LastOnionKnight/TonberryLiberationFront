@@ -2,6 +2,9 @@ using Dalamud.Game.Command;
 using Dalamud.IoC;
 using Dalamud.Plugin;
 using Dalamud.Plugin.Services;
+using FFXIVClientStructs.FFXIV.Component.GUI;
+using Glasswork;
+using Glasswork.Dalamud;
 using TonberryLiberationFront.Plugin.Windows;
 using System;
 using Dalamud.Bindings.ImGui;
@@ -27,8 +30,10 @@ public sealed class Plugin : IDalamudPlugin
     [PluginService] public static IObjectTable           Objects          { get; private set; } = null!;
     [PluginService] public static ITargetManager         Targets          { get; private set; } = null!;
     [PluginService] public static IChatGui              Chat             { get; private set; } = null!;
+    [PluginService] public static IGameGui               GameGui          { get; private set; } = null!;
 
     public static Configuration Config { get; private set; } = null!;
+    public static GlassworkHost GlassworkHost { get; private set; } = null!;
     public static WindowManager WindowMgr { get; private set; } = null!;
     public static AssetLoader Assets { get; private set; } = null!;
 
@@ -37,12 +42,18 @@ public sealed class Plugin : IDalamudPlugin
         pluginInterface.Create<Plugin>();
         
         Config = Configuration.Load();
+        GlassworkHost = new GlassworkHost(PluginInterface, Log);
+        GlassworkHost.Look = Look.Eorzea();
+        GlassworkHost.FollowGameTheme = true;
+
         Assets = new AssetLoader(Textures, Log, PluginInterface.AssemblyLocation.DirectoryName!);
         WindowMgr = new WindowManager();
 
         PluginInterface.UiBuilder.Draw += WindowMgr.Draw;
         PluginInterface.UiBuilder.OpenConfigUi += () => WindowMgr.Config.Toggle();
         PluginInterface.UiBuilder.OpenMainUi += () => Config.Enabled = !Config.Enabled;
+
+        Framework.Update += OnFrameworkUpdate;
 
         CommandManager.AddHandler(TlfCommand, new CommandInfo(OnTlfCommand)
         {
@@ -64,6 +75,31 @@ public sealed class Plugin : IDalamudPlugin
         });
 
         Log.Info($"[{Name}] loaded. Enabled={Config.Enabled}.");
+    }
+
+    private unsafe void OnFrameworkUpdate(IFramework framework)
+    {
+        UpdateVanillaPartyListVisibility();
+    }
+
+    public static unsafe void UpdateVanillaPartyListVisibility()
+    {
+        if (Config == null || GameGui == null) return;
+
+        bool shouldHide = Config.Enabled && Config.HideVanillaPartyList;
+        var addonPtr = GameGui.GetAddonByName("_PartyList");
+        var addon = (AtkUnitBase*)(nint)addonPtr;
+        if (addon != null)
+        {
+            if (shouldHide && addon->IsVisible)
+            {
+                addon->IsVisible = false;
+            }
+            else if (!shouldHide && !addon->IsVisible)
+            {
+                addon->IsVisible = true;
+            }
+        }
     }
 
     private void OnTlfCommand(string cmd, string args)
@@ -126,15 +162,31 @@ public sealed class Plugin : IDalamudPlugin
         Chat.Print("(copied to clipboard)");
     }
 
-    public void Dispose()
+    public unsafe void Dispose()
     {
+        Framework.Update -= OnFrameworkUpdate;
+
+        // Restore vanilla party list upon unloading
+        try
+        {
+            var addonPtr = GameGui.GetAddonByName("_PartyList");
+            var addon = (AtkUnitBase*)(nint)addonPtr;
+            if (addon != null && !addon->IsVisible)
+            {
+                addon->IsVisible = true;
+            }
+        }
+        catch
+        {
+        }
+
         PluginInterface.UiBuilder.Draw -= WindowMgr.Draw;
         CommandManager.RemoveHandler(TlfCommand);
         CommandManager.RemoveHandler(ToggleCommand);
         CommandManager.RemoveHandler(ConfigCommand);
         CommandManager.RemoveHandler(InfoCommand);
         WindowMgr.Dispose();
+        GlassworkHost.Dispose();
         Assets.Dispose();
     }
 }
-

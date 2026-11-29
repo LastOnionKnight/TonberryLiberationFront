@@ -9,11 +9,24 @@ public class ConfigWindow : Window
     public ConfigWindow() : base("KH Party Bars - Settings", ImGuiWindowFlags.AlwaysAutoResize)
     {
         IsOpen = false;
-        Size = new Vector2(420, 0);
+        Size = new Vector2(460, 0);
+        Flags = WindowChrome.Flags(Plugin.GlassworkHost.Look, ImGuiWindowFlags.AlwaysAutoResize);
+    }
+
+    public override void PreDraw()
+    {
+        WindowChrome.Push(Plugin.GlassworkHost.Look);
+    }
+
+    public override void PostDraw()
+    {
+        WindowChrome.Pop(Plugin.GlassworkHost.Look);
     }
 
     public override void Draw()
     {
+        WindowChrome.DrawBody(Plugin.GlassworkHost.Look);
+
         var cfg = Plugin.Config;
         bool dirty = false;
 
@@ -28,39 +41,76 @@ public class ConfigWindow : Window
             cfg.RowHeight = fresh.RowHeight;
             cfg.RowGap    = fresh.RowGap;
             cfg.UiScale   = fresh.UiScale;
+            cfg.HideVanillaPartyList = true;
+            cfg.ShowDedicatedPlayerOrb = true;
+            cfg.ShowSelfInPartyList = false;
+            cfg.ShowFrostedCards = true;
+            cfg.UseGhostHp = true;
+            cfg.ShowCastBar = true;
             dirty = true;
         }
 
         ImGui.Separator();
 
-        if (ImGui.CollapsingHeader("Layout", ImGuiTreeNodeFlags.DefaultOpen))
+        if (ImGui.CollapsingHeader("Display & HUD Integration", ImGuiTreeNodeFlags.DefaultOpen))
+        {
+            bool hideVanilla = cfg.HideVanillaPartyList;
+            if (ImGui.Checkbox("Hide vanilla FFXIV party list", ref hideVanilla)) 
+            { 
+                cfg.HideVanillaPartyList = hideVanilla; 
+                Plugin.UpdateVanillaPartyListVisibility(); 
+                dirty = true; 
+            }
+
+            bool playerOrb = cfg.ShowDedicatedPlayerOrb;
+            if (ImGui.Checkbox("Show dedicated circular Player Orb", ref playerOrb)) { cfg.ShowDedicatedPlayerOrb = playerOrb; dirty = true; }
+
+            bool selfInParty = cfg.ShowSelfInPartyList;
+            if (ImGui.Checkbox("Include self in Party List", ref selfInParty)) { cfg.ShowSelfInPartyList = selfInParty; dirty = true; }
+
+            bool frosted = cfg.ShowFrostedCards;
+            if (ImGui.Checkbox("Frosted glass card backdrops", ref frosted)) { cfg.ShowFrostedCards = frosted; dirty = true; }
+
+            bool ghostHp = cfg.UseGhostHp;
+            if (ImGui.Checkbox("Smooth Ghost HP lag bar (damage animation)", ref ghostHp)) { cfg.UseGhostHp = ghostHp; dirty = true; }
+
+            bool castBars = cfg.ShowCastBar;
+            if (ImGui.Checkbox("Show party cast bars", ref castBars)) { cfg.ShowCastBar = castBars; dirty = true; }
+
+            bool fadeRange = cfg.FadeOutOfRange;
+            if (ImGui.Checkbox("Fade out-of-range members (50% opacity)", ref fadeRange)) { cfg.FadeOutOfRange = fadeRange; dirty = true; }
+        }
+
+        if (ImGui.CollapsingHeader("Layout & Scaling", ImGuiTreeNodeFlags.DefaultOpen))
         {
             int w = cfg.RowWidth, h = cfg.RowHeight, g = cfg.RowGap;
-            if (ImGui.SliderInt("Row width",  ref w, 200, 600)) { cfg.RowWidth = w;  dirty = true; }
-            if (ImGui.SliderInt("Row height", ref h, 28,  80))  { cfg.RowHeight = h; dirty = true; }
+            if (ImGui.SliderInt("Row width",  ref w, 220, 600)) { cfg.RowWidth = w;  dirty = true; }
+            if (ImGui.SliderInt("Row height", ref h, 36,  80))  { cfg.RowHeight = h; dirty = true; }
             if (ImGui.SliderInt("Row gap",    ref g, 0,   24))  { cfg.RowGap = g;    dirty = true; }
             float s = cfg.UiScale;
             if (ImGui.SliderFloat("UI scale", ref s, 0.6f, 2.0f, "%.2fx")) { cfg.UiScale = s; dirty = true; }
 
             bool lockPos = cfg.LockPosition;
-            if (ImGui.Checkbox("Lock position", ref lockPos)) { cfg.LockPosition = lockPos; dirty = true; }
+            if (ImGui.Checkbox("Lock party bars position", ref lockPos)) { cfg.LockPosition = lockPos; dirty = true; }
+            
             bool edit = cfg.EditMode;
-            if (ImGui.Checkbox("Move bars (drag to position)", ref edit)) { cfg.EditMode = edit; dirty = true; }
+            if (ImGui.Checkbox("Move / Layout mode (preview bars)", ref edit)) { cfg.EditMode = edit; dirty = true; }
             if (cfg.EditMode)
-                ImGui.TextDisabled("Drag each bar to move it. Uncheck when done.");
+            {
+                ImGui.TextColored(new Vector4(0.9f, 0.8f, 0.3f, 1f), "Drag bars on-screen to position them. Uncheck when done.");
+            }
+
             ImGui.Spacing();
-            int px = (int)cfg.Position.X;
-            if (ImGui.InputInt("Party bar X", ref px)) { cfg.Position = new Vector2(px, cfg.Position.Y); WindowManager.ForceReposition = 2; dirty = true; }
-            int py = (int)cfg.Position.Y;
-            if (ImGui.InputInt("Party bar Y", ref py)) { cfg.Position = new Vector2(cfg.Position.X, py); WindowManager.ForceReposition = 2; dirty = true; }
-            int lx = (int)cfg.PlayerBarPosition.X;
-            if (ImGui.InputInt("Player bar X", ref lx)) { cfg.PlayerBarPosition = new Vector2(lx, cfg.PlayerBarPosition.Y); WindowManager.ForceReposition = 2; dirty = true; }
-            int ly = (int)cfg.PlayerBarPosition.Y;
-            if (ImGui.InputInt("Player bar Y", ref ly)) { cfg.PlayerBarPosition = new Vector2(cfg.PlayerBarPosition.X, ly); WindowManager.ForceReposition = 2; dirty = true; }
-            if (ImGui.Button("Bring bars on-screen")) { cfg.Position = new Vector2(80, 240); cfg.PlayerBarPosition = new Vector2(200, 320); WindowManager.ForceReposition = 2; dirty = true; }
+            if (ImGui.Button("Bring bars on-screen")) 
+            { 
+                cfg.Position = new Vector2(80, 240); 
+                cfg.PlayerBarPosition = new Vector2(200, 320); 
+                WindowManager.ForceReposition = 2; 
+                dirty = true; 
+            }
         }
 
-        if (ImGui.CollapsingHeader("Style", ImGuiTreeNodeFlags.DefaultOpen))
+        if (ImGui.CollapsingHeader("Colors & Theme"))
         {
             var accent = cfg.Accent;
             if (ImGui.ColorEdit4("Accent (ember)", ref accent, ImGuiColorEditFlags.NoInputs)) { cfg.Accent = accent; dirty = true; }
@@ -81,19 +131,12 @@ public class ConfigWindow : Window
             if (ImGui.ColorEdit4("Role: dps",    ref rD, ImGuiColorEditFlags.NoInputs)) { cfg.ColorRoleDps    = rD; dirty = true; }
         }
 
-        if (ImGui.CollapsingHeader("HP thresholds"))
-        {
-            float y = cfg.HpYellowAt, r = cfg.HpRedAt;
-            if (ImGui.SliderFloat("Yellow at", ref y, 0.30f, 0.95f, "%.2f")) { cfg.HpYellowAt = y; dirty = true; }
-            if (ImGui.SliderFloat("Red at",    ref r, 0.05f, 0.45f, "%.2f")) { cfg.HpRedAt    = r; dirty = true; }
-        }
-
-        if (ImGui.CollapsingHeader("Toggles", ImGuiTreeNodeFlags.DefaultOpen))
+        if (ImGui.CollapsingHeader("Toggles"))
         {
             bool v0 = cfg.ShowMpBar;       if (ImGui.Checkbox("Show MP bar", ref v0)) { cfg.ShowMpBar = v0; dirty = true; }
             bool v2 = cfg.ShowLevel;       if (ImGui.Checkbox("Show level", ref v2)) { cfg.ShowLevel = v2; dirty = true; }
             bool v3 = cfg.ShowHpPercent;   if (ImGui.Checkbox("Show HP %", ref v3)) { cfg.ShowHpPercent = v3; dirty = true; }
-            bool v7 = cfg.HighlightTarget; if (ImGui.Checkbox("Highlight target", ref v7)) { cfg.HighlightTarget = v7; dirty = true; }
+            bool v7 = cfg.HighlightTarget; if (ImGui.Checkbox("Highlight targeted member", ref v7)) { cfg.HighlightTarget = v7; dirty = true; }
         }
 
         if (dirty) cfg.Save();

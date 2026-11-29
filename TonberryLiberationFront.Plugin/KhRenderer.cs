@@ -1,4 +1,5 @@
 using Dalamud.Bindings.ImGui;
+using Dalamud.Interface.Utility;
 using System;
 using System.Collections.Generic;
 using System.Numerics;
@@ -7,20 +8,28 @@ namespace TonberryLiberationFront.Plugin;
 
 public sealed class KhRenderer
 {
-    private const float OutlineThick = 2.5f;
+    private const float OutlineThick = 1.5f;
 
-    public void DrawPlayerFrame(Vector2 pos, KhRosterEntry m)
+    // EntityId -> Ghost HP fraction (smooth lag bar)
+    private readonly Dictionary<uint, float> ghostHpMap = new();
+    private DateTime lastFrameTime = DateTime.UtcNow;
+
+    public void DrawPlayerFrame(Vector2 pos, KhRosterEntry m, float scale)
     {
         var dl = ImGui.GetWindowDrawList();
-        var center = pos + new Vector2(100, 100);
+        var center = pos + new Vector2(100f, 100f) * scale;
         
+        float rOuter = 88f * scale;
+        float rArc   = 76f * scale;
+        float rPort  = 62f * scale;
+
         // 1. Decorative Ember Rings
         var emberColor = ImGui.GetColorU32(Plugin.Config.Accent);
-        dl.AddCircle(center, 90f, emberColor, 64, 1.5f);
-        dl.AddCircle(center, 94f, emberColor, 64, 1.0f);
+        dl.AddCircle(center, rOuter, emberColor, 64, 1.5f);
+        dl.AddCircle(center, rOuter + 4f * scale, ImGui.GetColorU32(new Vector4(Plugin.Config.Accent.X, Plugin.Config.Accent.Y, Plugin.Config.Accent.Z, 0.4f)), 64, 1.0f);
 
         // 2. HP Arc (Background & Fill)
-        var hpBg = ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.05f, 0.8f));
+        var hpBg = ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.09f, 0.85f));
         var hpFill = ImGui.GetColorU32(SolidHpColor(m.HpFraction));
         
         float radMin = 138f * (MathF.PI / 180f);
@@ -29,14 +38,14 @@ public sealed class KhRenderer
         float currentFillRad = radMin + (sweep * m.HpFraction);
 
         // Background arc
-        dl.PathArcTo(center, 80f, radMin, radMax, 64);
-        dl.PathStroke(hpBg, ImDrawFlags.None, 12f);
+        dl.PathArcTo(center, rArc, radMin, radMax, 64);
+        dl.PathStroke(hpBg, ImDrawFlags.None, 11f * scale);
 
         // Fill arc
         if (m.HpFraction > 0)
         {
-            dl.PathArcTo(center, 80f, radMin, currentFillRad, 64);
-            dl.PathStroke(hpFill, ImDrawFlags.None, 12f);
+            dl.PathArcTo(center, rArc, radMin, currentFillRad, 64);
+            dl.PathStroke(hpFill, ImDrawFlags.None, 11f * scale);
         }
 
         // 3. Center Portrait
@@ -47,30 +56,29 @@ public sealed class KhRenderer
         if (m.HpFraction > 0.66f)
         {
             texKey = "portrait-combat";
-            glowBase = Plugin.Config.Accent; // Ember
+            glowBase = Plugin.Config.Accent;
         }
         else if (m.HpFraction > 0.33f)
         {
             texKey = "portrait-combat-alt";
-            glowBase = new Vector4(1f, 0.68f, 0.22f, 1f); // #FFAD38
+            glowBase = new Vector4(1f, 0.68f, 0.22f, 1f);
         }
         else if (m.HpFraction > 0.10f)
         {
             texKey = "portrait-danger";
-            glowBase = new Vector4(1f, 0.35f, 0.24f, 1f); // #FF5A3C
+            glowBase = new Vector4(1f, 0.35f, 0.24f, 1f);
             pulseSpeed = 1.6f;
         }
         else
         {
             texKey = "portrait-danger-alt";
-            glowBase = new Vector4(1f, 0.16f, 0.12f, 1f); // #FF281E
+            glowBase = new Vector4(1f, 0.16f, 0.12f, 1f);
             pulseSpeed = 0.8f;
         }
 
         float alphaMult = 1f;
         if (pulseSpeed > 0f)
         {
-            // Sine wave from 0.4 to 1.0 based on pulse speed
             float t = (float)ImGui.GetTime();
             float sin = MathF.Sin(t * MathF.PI * 2f / pulseSpeed);
             alphaMult = 0.7f + 0.3f * sin;
@@ -80,8 +88,8 @@ public sealed class KhRenderer
         var glowU32 = ImGui.GetColorU32(glowBase);
 
         // Draw portrait orb background/glow
-        dl.AddCircleFilled(center, 66f, ImGui.GetColorU32(new Vector4(0.02f, 0.03f, 0.06f, 1f)), 64);
-        dl.AddCircle(center, 66f, glowU32, 64, 4f);
+        dl.AddCircleFilled(center, rPort, ImGui.GetColorU32(new Vector4(0.02f, 0.03f, 0.06f, 1f)), 64);
+        dl.AddCircle(center, rPort, glowU32, 64, 3f * scale);
 
         // Draw texture
         if (Plugin.Assets.Textures.TryGetValue(texKey, out var tex))
@@ -89,10 +97,9 @@ public sealed class KhRenderer
             var wrap = tex.GetWrapOrDefault();
             if (wrap != null)
             {
-                var pMin = center - new Vector2(66f, 66f);
-                var pMax = center + new Vector2(66f, 66f);
+                var pMin = center - new Vector2(rPort, rPort);
+                var pMax = center + new Vector2(rPort, rPort);
                 
-                // Push clip rect to keep image inside orb
                 ImGui.PushClipRect(pMin, pMax, true);
                 dl.AddImage(wrap.Handle, pMin, pMax);
                 ImGui.PopClipRect();
@@ -100,17 +107,20 @@ public sealed class KhRenderer
         }
 
         // 4. MP Bar (Linear bar below portrait)
-        var mpY = center.Y + 70f;
-        var mpWidth = 100f;
-        var mpRect = new Vector4(center.X - mpWidth / 2f, mpY, mpWidth, 8f);
-        DrawMpBar(dl, mpRect, m);
+        if (Plugin.Config.ShowMpBar)
+        {
+            var mpY = center.Y + (rPort + 6f * scale);
+            var mpWidth = 90f * scale;
+            var mpRect = new Vector4(center.X - mpWidth / 2f, mpY, mpWidth, 7f * scale);
+            DrawMpBar(dl, mpRect, m);
+        }
 
-        // 5. Text overlays (HP/MP numbers)
+        // 5. Text overlays (HP percentage)
         if (Plugin.Config.ShowHpPercent)
         {
             var hpTxt = $"{(int)(m.HpFraction * 100)}%";
             var hpSize = ImGui.CalcTextSize(hpTxt);
-            DrawTextWithOutline(dl, hpTxt, center - new Vector2(hpSize.X / 2f, -40f), ImGui.GetColorU32(new Vector4(1,1,1,1)), ImGui.GetFontSize());
+            DrawTextWithOutline(dl, hpTxt, center - new Vector2(hpSize.X / 2f, -36f * scale), ImGui.GetColorU32(new Vector4(1, 1, 1, 1)), ImGui.GetFontSize());
         }
     }
 
@@ -122,17 +132,26 @@ public sealed class KhRenderer
         var h     = cfg.RowHeight * scale;
         var gap   = cfg.RowGap * scale;
 
-        var origin = ImGui.GetCursorScreenPos() + new Vector2(4, 4);
+        // Calculate delta time for smooth ghost HP bar
+        var now = DateTime.UtcNow;
+        float dt = (float)(now - lastFrameTime).TotalSeconds;
+        lastFrameTime = now;
+        dt = Math.Clamp(dt, 0.001f, 0.1f);
+
+        UpdateGhostHp(roster, dt);
+
+        var origin = ImGui.GetCursorScreenPos() + new Vector2(4f, 4f);
         for (int i = 0; i < roster.Count; i++)
         {
             var rowPos = origin + new Vector2(0, i * (h + gap));
-            DrawRow(rowPos, new Vector2(w, h), roster[i]);
-            if (!Plugin.Config.EditMode)
+            var rowSize = new Vector2(w, h);
+
+            DrawRow(rowPos, rowSize, roster[i], scale);
+
+            if (!Plugin.Config.EditMode && roster[i].EntityId != 0)
             {
                 ImGui.SetCursorScreenPos(rowPos);
-                
-                // Lay an interactive hit-box over the row that captures BOTH clicks
-                ImGui.InvisibleButton($"##khrow{i}", new Vector2(w, h), ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+                ImGui.InvisibleButton($"##khrow{i}", rowSize, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
                 
                 if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
                     onActivate?.Invoke(roster[i]);
@@ -151,240 +170,262 @@ public sealed class KhRenderer
             }
         }
 
-        if (!Plugin.Config.EditMode) ImGui.Dummy(new Vector2(w, roster.Count * (h + gap)));
-    }
-
-    private void DrawRow(Vector2 pos, Vector2 size, KhRosterEntry m)
-    {
-        var dl    = ImGui.GetWindowDrawList();
-        var cfg   = Plugin.Config;
-
-        var portraitR = size.Y * 0.45f;
-        var portraitC = new Vector2(pos.X + portraitR + 4f, pos.Y + size.Y * 0.5f);
-        var r_inner = portraitR; // Ring touches portrait
-        var hpThickness = 12f;
-        
-        var hpY = portraitC.Y + r_inner;
-        var mpY = hpY - 12f;
-
-        // HP Bar starts exactly at portrait center. Left half hidden by portrait.
-        var barStartX = portraitC.X;
-        
-        // Ensure width is always strictly positive
-        var availableW = size.X - (portraitC.X - pos.X);
-        var hpWidth = MathF.Max(20f, availableW - 32f); 
-
-        // Bars
-        var hpRect = new Vector4(barStartX, hpY, hpWidth, hpThickness);
-        var mpStartX = portraitC.X + r_inner * 0.8f; 
-        var mpRect = new Vector4(mpStartX, mpY, MathF.Max(10f, hpWidth - (mpStartX - barStartX) + 8f), 10f);
-
-        // 1. Draw Bars First (they go behind the portrait)
-        DrawHpBar(dl, hpRect, portraitC, r_inner, m);
-        if (cfg.ShowMpBar) DrawMpBar(dl, mpRect, m);
-
-        // 2. Draw Portrait (goes on top, hiding the bar origins and seams)
-        if (cfg.HighlightTarget && m.EntityId != 0 && m.EntityId == Plugin.Targets.Target?.EntityId)
+        if (!Plugin.Config.EditMode)
         {
-            var emCol = ImGui.GetColorU32(cfg.Accent);
-            dl.AddCircle(portraitC, portraitR + 3.0f, emCol, 32, 4.0f);
+            ImGui.Dummy(new Vector2(w, roster.Count * (h + gap)));
         }
-        DrawPortrait(dl, portraitC, portraitR, m);
-
-        // 3. Name Text above bars
-        var nameTxt = m.Name;
-        var nameY = mpY - 16f;
-        DrawTextWithOutline(dl, nameTxt, new Vector2(portraitC.X + portraitR + 4f, nameY), ImGui.GetColorU32(new Vector4(1,1,1,1)), ImGui.GetFontSize() * 0.9f);
     }
 
-    private void DrawPortrait(ImDrawListPtr dl, Vector2 c, float r, KhRosterEntry m)
+    private void UpdateGhostHp(List<KhRosterEntry> roster, float dt)
+    {
+        foreach (var m in roster)
+        {
+            if (m.EntityId == 0) continue;
+
+            float currentHp = m.HpFraction;
+            if (!ghostHpMap.TryGetValue(m.EntityId, out float ghost))
+            {
+                ghostHpMap[m.EntityId] = currentHp;
+                continue;
+            }
+
+            if (currentHp < ghost)
+            {
+                // Smooth decay
+                ghostHpMap[m.EntityId] = Math.Max(currentHp, ghost - dt * 0.45f);
+            }
+            else
+            {
+                // Snap upward when healed
+                ghostHpMap[m.EntityId] = currentHp;
+            }
+        }
+    }
+
+    private void DrawRow(Vector2 pos, Vector2 size, KhRosterEntry m, float scale)
+    {
+        var dl  = ImGui.GetWindowDrawList();
+        var cfg = Plugin.Config;
+
+        bool isTarget = cfg.HighlightTarget && m.EntityId != 0 && m.EntityId == Plugin.Targets.Target?.EntityId;
+
+        // ── 1. Frosted Glass Backing Card ─────────────────────────────────
+        if (cfg.ShowFrostedCards)
+        {
+            var cardEnd = pos + size;
+            var cardBg = cfg.ColorBg;
+            var cardBorder = isTarget ? cfg.Accent : cfg.ColorBorder;
+
+            if (m.IsOutOfRange && cfg.FadeOutOfRange)
+            {
+                cardBg.W *= 0.45f;
+                cardBorder.W *= 0.45f;
+            }
+
+            // Rounded background
+            dl.AddRectFilled(pos, cardEnd, ImGui.GetColorU32(cardBg), 8f * scale);
+            dl.AddRect(pos, cardEnd, ImGui.GetColorU32(cardBorder), 8f * scale, ImDrawFlags.RoundCornersAll, isTarget ? 2f : 1f);
+
+            // Specular top highlight line
+            dl.AddLine(
+                new Vector2(pos.X + 8f * scale, pos.Y + 1f),
+                new Vector2(cardEnd.X - 8f * scale, pos.Y + 1f),
+                ImGui.GetColorU32(new Vector4(1f, 1f, 1f, 0.08f)),
+                1f);
+        }
+
+        // ── 2. Portrait Geometry ──────────────────────────────────────────
+        float padY = 5f * scale;
+        float portraitR = (size.Y - (padY * 2f)) * 0.5f;
+        var portraitC = new Vector2(pos.X + portraitR + 8f * scale, pos.Y + size.Y * 0.5f);
+
+        DrawPortrait(dl, portraitC, portraitR, m, isTarget, scale);
+
+        // ── 3. Bars & Labels Geometry ─────────────────────────────────────
+        float contentStartX = portraitC.X + portraitR + 8f * scale;
+        float contentWidth = (pos.X + size.X) - contentStartX - 10f * scale;
+        if (contentWidth < 60f) contentWidth = 60f;
+
+        // Line 1: Member Name + Level / Status
+        float nameY = pos.Y + 6f * scale;
+        DrawNameRow(dl, contentStartX, nameY, contentWidth, m, scale);
+
+        // Line 2: HP Bar (+ Ghost bar + Shield overlay)
+        float hpBarY = pos.Y + 23f * scale;
+        float hpBarH = 10f * scale;
+        var hpRect = new Vector4(contentStartX, hpBarY, contentWidth, hpBarH);
+        DrawHpBar(dl, hpRect, m, scale);
+
+        // Line 3: Cast Bar OR MP Bar
+        float subBarY = hpBarY + hpBarH + 3f * scale;
+        float subBarH = 5f * scale;
+        if (m.IsCasting && cfg.ShowCastBar)
+        {
+            var castRect = new Vector4(contentStartX, subBarY, contentWidth, subBarH);
+            DrawCastBar(dl, castRect, m, scale);
+        }
+        else if (cfg.ShowMpBar)
+        {
+            var mpRect = new Vector4(contentStartX, subBarY, contentWidth, subBarH);
+            DrawMpBar(dl, mpRect, m);
+        }
+    }
+
+    private void DrawPortrait(ImDrawListPtr dl, Vector2 c, float r, KhRosterEntry m, bool isTarget, float scale)
     {
         var cfg = Plugin.Config;
-        dl.AddCircleFilled(c, r, ImGui.GetColorU32(new Vector4(0.05f, 0.06f, 0.08f, 1.0f)), 64);
-        var ring = m.IsLocal ? cfg.Accent : RoleColor(m.Role);
-        dl.AddCircle(c, r - 1f, ImGui.GetColorU32(ring), 64, 2.5f);
 
-        var fontSize = ImGui.GetFontSize() * 0.85f;
-        var label    = m.JobAbbr.Length > 3 ? m.JobAbbr[..3] : m.JobAbbr;
-        var txtSize  = ImGui.CalcTextSize(label) * 0.85f;
-        dl.AddText(ImGui.GetFont(), fontSize, c - txtSize * 0.5f, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.92f)), label);
+        // Dark circle background
+        dl.AddCircleFilled(c, r, ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.09f, 1.0f)), 32);
 
-        if (cfg.ShowLevel)
+        // Role Ring Border
+        var ringCol = m.IsDead ? new Vector4(0.9f, 0.2f, 0.2f, 1f) : (m.IsLocal ? cfg.Accent : RoleColor(m.Role));
+        dl.AddCircle(c, r, ImGui.GetColorU32(ringCol), 32, isTarget ? 3f * scale : 2f * scale);
+
+        if (isTarget)
         {
-            var lvlTxt  = $"Lv{m.Level}";
-            var lvlFs   = ImGui.GetFontSize() * 0.72f;
-            var lvlSize = ImGui.CalcTextSize(lvlTxt) * 0.72f;
-            var lvlPos  = new Vector2(c.X - lvlSize.X * 0.5f, c.Y + r - lvlSize.Y - 1f);
-            DrawTextWithOutline(dl, lvlTxt, lvlPos, ImGui.GetColorU32(new Vector4(1, 1, 1, 1f)), lvlFs);
+            // Glowing pulsing halo on targeted party member
+            dl.AddCircle(c, r + 3f * scale, ImGui.GetColorU32(new Vector4(cfg.Accent.X, cfg.Accent.Y, cfg.Accent.Z, 0.5f)), 32, 1.5f);
+        }
+
+        // Job Abbreviation / KO Text
+        if (m.IsDead)
+        {
+            var koTxt = "KO";
+            var koSize = ImGui.CalcTextSize(koTxt);
+            dl.AddText(c - koSize * 0.5f, ImGui.GetColorU32(new Vector4(1f, 0.3f, 0.3f, 1f)), koTxt);
+        }
+        else
+        {
+            var label = m.JobAbbr.Length > 3 ? m.JobAbbr[..3] : m.JobAbbr;
+            var txtSize = ImGui.CalcTextSize(label) * 0.82f;
+            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.82f, c - txtSize * 0.5f, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.95f)), label);
         }
     }
 
-    private void DrawHpBar(ImDrawListPtr dl, Vector4 rect, Vector2 portraitC, float r_inner, KhRosterEntry m)
+    private void DrawNameRow(ImDrawListPtr dl, float startX, float y, float width, KhRosterEntry m, float scale)
     {
         var cfg = Plugin.Config;
-        var bg = ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.05f, 1));
-        var fillCol = ImGui.GetColorU32(SolidHpColor(m.HpFraction));
-        var outline = ImGui.GetColorU32(new Vector4(0, 0, 0, 1));
-        
-        var frac = MathF.Max(0, MathF.Min(1, m.HpFraction));
-        var fillW = rect.Z * frac;
+        var nameCol = m.IsDead 
+            ? new Vector4(0.7f, 0.7f, 0.7f, 0.7f) 
+            : (m.IsOutOfRange && cfg.FadeOutOfRange ? new Vector4(0.8f, 0.8f, 0.8f, 0.6f) : new Vector4(0.95f, 0.97f, 1.0f, 1.0f));
 
-        float s = 8f;
-        float h = rect.W;
-        float r_center = r_inner + h / 2f;
+        // Name text
+        dl.AddText(new Vector2(startX, y), ImGui.GetColorU32(nameCol), m.Name);
 
-        // 1. Solid Black Outlines (Ring + Bar)
-        dl.PathArcTo(portraitC, r_center, MathF.PI / 2f, 3f * MathF.PI / 2f, 40);
-        dl.PathStroke(outline, ImDrawFlags.None, h + OutlineThick * 2);
-
-        Vector2[] hpBgOutline = new Vector2[] {
-            new Vector2(rect.X, rect.Y - OutlineThick),
-            new Vector2(rect.X + rect.Z - s + OutlineThick, rect.Y - OutlineThick),
-            new Vector2(rect.X + rect.Z + OutlineThick, rect.Y + h + OutlineThick),
-            new Vector2(rect.X, rect.Y + h + OutlineThick)
-        };
-        dl.AddConvexPolyFilled(ref hpBgOutline[0], 4, outline);
-
-        // 2. Dark Grey Background (Bar only)
-        Vector2[] mainBg = new Vector2[] {
-            new Vector2(rect.X, rect.Y),
-            new Vector2(rect.X + rect.Z - s, rect.Y),
-            new Vector2(rect.X + rect.Z, rect.Y + h),
-            new Vector2(rect.X, rect.Y + h)
-        };
-        dl.AddConvexPolyFilled(ref mainBg[0], 4, bg);
-
-        // 3. Green Fills (Ring + Bar)
-        dl.PathArcTo(portraitC, r_center, MathF.PI / 2f, 3f * MathF.PI / 2f, 40);
-        dl.PathStroke(fillCol, ImDrawFlags.None, h);
-
-        if (fillW > 0)
+        // Level pill on the right
+        if (cfg.ShowLevel && !m.IsDead)
         {
-            float fillS = s * frac;
-            Vector2[] mainFill = new Vector2[] {
-                new Vector2(rect.X, rect.Y),
-                new Vector2(rect.X + fillW - fillS, rect.Y),
-                new Vector2(rect.X + fillW, rect.Y + h),
-                new Vector2(rect.X, rect.Y + h)
-            };
-            dl.AddConvexPolyFilled(ref mainFill[0], 4, fillCol);
+            string lvlTxt = $"Lv{m.Level}";
+            var lvlSize = ImGui.CalcTextSize(lvlTxt) * 0.75f;
+            float lvlX = (startX + width) - lvlSize.X - 2f;
+            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, new Vector2(lvlX, y + 1f), ImGui.GetColorU32(new Vector4(0.6f, 0.7f, 0.85f, 0.8f)), lvlTxt);
+        }
+    }
+
+    private void DrawHpBar(ImDrawListPtr dl, Vector4 rect, KhRosterEntry m, float scale)
+    {
+        var cfg = Plugin.Config;
+        var bg = ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.10f, 0.90f));
+        var border = ImGui.GetColorU32(new Vector4(0.18f, 0.28f, 0.40f, 0.50f));
+
+        var min = new Vector2(rect.X, rect.Y);
+        var max = new Vector2(rect.X + rect.Z, rect.Y + rect.W);
+
+        // Background track
+        dl.AddRectFilled(min, max, bg, 3f * scale);
+        dl.AddRect(min, max, border, 3f * scale);
+
+        float frac = Math.Clamp(m.HpFraction, 0f, 1f);
+
+        // 1. Ghost Lag Bar (Damage animation)
+        if (cfg.UseGhostHp && ghostHpMap.TryGetValue(m.EntityId, out float ghost) && ghost > frac)
+        {
+            float ghostW = rect.Z * Math.Clamp(ghost, 0f, 1f);
+            var ghostMax = new Vector2(rect.X + ghostW, rect.Y + rect.W);
+            var ghostCol = ImGui.GetColorU32(new Vector4(0.95f, 0.85f, 0.40f, 0.75f));
+            dl.AddRectFilled(min, ghostMax, ghostCol, 3f * scale);
         }
 
-        // Shield Segments on the right
-        float segW = 6f;
-        float gap = 8f; // Increased gap to prevent 2.5f outlines from merging
-        float currX = rect.X + rect.Z + gap;
-        var shieldGold = ImGui.GetColorU32(new Vector4(1.0f, 0.84f, 0.0f, 1.0f));
-
-        int filledSegments = 0;
-        if (m.ShieldPercentage > 20) filledSegments = 3;
-        else if (m.ShieldPercentage > 10) filledSegments = 2;
-        else if (m.ShieldPercentage > 0) filledSegments = 1;
-
-        for (int i = 0; i < 3; i++)
+        // 2. Active HP Bar Fill
+        if (frac > 0f)
         {
-            Vector2[] seg = new Vector2[] {
-                new Vector2(currX, rect.Y + h),
-                new Vector2(currX - s, rect.Y),
-                new Vector2(currX + segW - s, rect.Y),
-                new Vector2(currX + segW, rect.Y + h)
-            };
-            
-            dl.AddConvexPolyFilled(ref seg[0], 4, bg);
-            if (i < filledSegments)
-                dl.AddConvexPolyFilled(ref seg[0], 4, shieldGold);
-                
-            dl.AddPolyline(ref seg[0], 4, outline, ImDrawFlags.Closed, OutlineThick);
-            currX += (segW + gap);
+            float fillW = rect.Z * frac;
+            var fillMax = new Vector2(rect.X + fillW, rect.Y + rect.W);
+            var fillCol = ImGui.GetColorU32(SolidHpColor(frac));
+            dl.AddRectFilled(min, fillMax, fillCol, 3f * scale);
         }
 
+        // 3. Shield Energy Overlay (Golden overlay on top of health)
+        if (m.ShieldPercentage > 0 && !m.IsDead)
+        {
+            float shieldRatio = Math.Min(1f, m.ShieldPercentage / 100f);
+            float shieldW = rect.Z * shieldRatio;
+            var shieldMin = new Vector2(rect.X + (rect.Z * frac) - 2f, rect.Y);
+            var shieldMax = new Vector2(Math.Min(rect.X + rect.Z, shieldMin.X + shieldW), rect.Y + rect.W);
+            var shieldCol = ImGui.GetColorU32(new Vector4(0.95f, 0.82f, 0.25f, 0.65f));
+            dl.AddRectFilled(shieldMin, shieldMax, shieldCol, 3f * scale);
+            dl.AddRect(shieldMin, shieldMax, ImGui.GetColorU32(new Vector4(1f, 0.9f, 0.4f, 0.9f)), 3f * scale);
+        }
+
+        // HP Percentage readout
         if (cfg.ShowHpPercent)
         {
-            var pctTxt  = $"{(int)MathF.Round(m.HpFraction * 100)}%";
-            var pctFs   = ImGui.GetFontSize() * 0.8f;
-            var pctSize = ImGui.CalcTextSize(pctTxt) * 0.8f;
-            var pctPos  = new Vector2(currX + 4f, rect.Y + (rect.W - pctSize.Y) * 0.5f);
-            DrawTextWithOutline(dl, pctTxt, pctPos, ImGui.GetColorU32(new Vector4(1, 1, 1, 1f)), pctFs);
-        }
-
-        if (Plugin.Config.UseKhCurl)
-        {
-            DrawKhCurl(dl, new Vector2(rect.X + rect.Z, rect.Y), fillCol);
+            string hpTxt = m.IsDead ? "DEAD" : $"{(int)(frac * 100)}%";
+            var txtSize = ImGui.CalcTextSize(hpTxt) * 0.70f;
+            var txtPos = new Vector2(max.X - txtSize.X - 4f, min.Y + (rect.W - txtSize.Y) * 0.5f);
+            DrawTextWithOutline(dl, hpTxt, txtPos, ImGui.GetColorU32(new Vector4(1, 1, 1, 0.9f)), ImGui.GetFontSize() * 0.70f);
         }
     }
 
-    private void DrawKhCurl(ImDrawListPtr dl, Vector2 anchorPos, uint color)
+    private void DrawCastBar(ImDrawListPtr dl, Vector4 rect, KhRosterEntry m, float scale)
     {
-        var p = anchorPos + new Vector2(0, -8f);
-        var outline = ImGui.GetColorU32(new Vector4(0, 0, 0, 1));
-        
-        void BuildPath()
+        var min = new Vector2(rect.X, rect.Y);
+        var max = new Vector2(rect.X + rect.Z, rect.Y + rect.W);
+
+        // Background
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.08f, 0.85f)), 2f * scale);
+
+        // Fill
+        float prog = Math.Clamp(m.CastProgress, 0f, 1f);
+        if (prog > 0f)
         {
-            dl.PathLineTo(p + new Vector2(0, 18));
-            dl.PathLineTo(p + new Vector2(4, 18));
-            dl.PathBezierCubicCurveTo(p + new Vector2(8, 18), p + new Vector2(12, 18), p + new Vector2(14, 16));
-            dl.PathBezierCubicCurveTo(p + new Vector2(16, 14), p + new Vector2(16, 10), p + new Vector2(14, 8));
-            dl.PathBezierCubicCurveTo(p + new Vector2(12, 6), p + new Vector2(8, 6), p + new Vector2(6, 8));
-            dl.PathBezierCubicCurveTo(p + new Vector2(4, 10), p + new Vector2(4, 12), p + new Vector2(6, 14));
-            dl.PathBezierCubicCurveTo(p + new Vector2(7, 15), p + new Vector2(9, 15), p + new Vector2(10, 14));
+            var fillMax = new Vector2(min.X + (rect.Z * prog), max.Y);
+            var castCol = ImGui.GetColorU32(new Vector4(0.98f, 0.65f, 0.22f, 0.95f));
+            dl.AddRectFilled(min, fillMax, castCol, 2f * scale);
         }
 
-        BuildPath();
-        dl.PathStroke(outline, ImDrawFlags.None, 4f + OutlineThick * 2f);
-
-        BuildPath();
-        dl.PathStroke(color, ImDrawFlags.None, 4f);
+        // Spell Name text
+        if (!string.IsNullOrEmpty(m.CastActionName))
+        {
+            var font = ImGui.GetFont();
+            float fs = ImGui.GetFontSize() * 0.62f;
+            dl.AddText(font, fs, new Vector2(min.X + 2f, min.Y - 1f), ImGui.GetColorU32(new Vector4(1, 1, 1, 0.85f)), m.CastActionName);
+        }
     }
 
     private void DrawMpBar(ImDrawListPtr dl, Vector4 rect, KhRosterEntry m)
     {
         var cfg = Plugin.Config;
-        var bg = ImGui.GetColorU32(new Vector4(0.05f, 0.05f, 0.05f, 1));
-        var mpCol = cfg.ColorMp;
-        var fillCol = ImGui.GetColorU32(new Vector4(mpCol.X, mpCol.Y, mpCol.Z, 1.0f));
-        var outline = ImGui.GetColorU32(new Vector4(0, 0, 0, 1));
-        
-        var frac = MathF.Max(0, MathF.Min(1, m.MpFraction));
-        var fillW = rect.Z * frac;
+        var min = new Vector2(rect.X, rect.Y);
+        var max = new Vector2(rect.X + rect.Z, rect.Y + rect.W);
 
-        float s = 6.6f; 
-        float h = rect.W;
+        // Background
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(0.04f, 0.06f, 0.10f, 0.80f)), 2f);
 
-        Vector2[] mainBg = new Vector2[] {
-            new Vector2(rect.X, rect.Y + h),
-            new Vector2(rect.X, rect.Y),
-            new Vector2(rect.X + rect.Z - s, rect.Y),
-            new Vector2(rect.X + rect.Z, rect.Y + h)
-        };
-        dl.AddConvexPolyFilled(ref mainBg[0], 4, bg);
-
-        if (fillW > 0)
+        // Fill
+        float frac = Math.Clamp(m.MpFraction, 0f, 1f);
+        if (frac > 0f)
         {
-            float fillS = s * frac;
-            Vector2[] mainFill = new Vector2[] {
-                new Vector2(rect.X, rect.Y + h),
-                new Vector2(rect.X, rect.Y),
-                new Vector2(rect.X + fillW - fillS, rect.Y),
-                new Vector2(rect.X + fillW, rect.Y + h)
-            };
-            dl.AddConvexPolyFilled(ref mainFill[0], 4, fillCol);
+            var fillMax = new Vector2(min.X + (rect.Z * frac), max.Y);
+            var mpCol = cfg.ColorMp;
+            dl.AddRectFilled(min, fillMax, ImGui.GetColorU32(mpCol), 2f);
         }
-
-        dl.AddPolyline(ref mainBg[0], 4, outline, ImDrawFlags.Closed, OutlineThick);
-
-        // MP Text
-        var txt = "MP";
-        var fs = ImGui.GetFontSize() * 0.7f;
-        var sz = ImGui.CalcTextSize(txt) * 0.7f;
-        var tPos = new Vector2(rect.X + rect.Z - sz.X - 10f, rect.Y + (h - sz.Y)*0.5f);
-        DrawTextWithOutline(dl, txt, tPos, ImGui.GetColorU32(new Vector4(1,1,1,1)), fs);
     }
-
-
 
     private void DrawTextWithOutline(ImDrawListPtr dl, string text, Vector2 pos, uint color, float fontSize)
     {
-        var outlineCol = ImGui.GetColorU32(new Vector4(0, 0, 0, 1));
+        var outlineCol = ImGui.GetColorU32(new Vector4(0, 0, 0, 0.85f));
         var font = ImGui.GetFont();
         dl.AddText(font, fontSize, pos + new Vector2(-1, 0), outlineCol, text);
         dl.AddText(font, fontSize, pos + new Vector2(1, 0), outlineCol, text);
@@ -413,4 +454,3 @@ public sealed class KhRenderer
         else                            return cfg.ColorHpRed;
     }
 }
-

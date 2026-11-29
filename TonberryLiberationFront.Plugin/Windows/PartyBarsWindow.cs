@@ -2,6 +2,7 @@ using Dalamud.Game.ClientState.Party;
 using Dalamud.Interface.Windowing;
 using Dalamud.Interface.Utility;
 using Dalamud.Bindings.ImGui;
+using System;
 using System.Collections.Generic;
 using System.Numerics;
 
@@ -18,29 +19,38 @@ public class PartyBarsWindow : HudWidgetWindow
     public override bool DrawConditions()
     {
         if (!base.DrawConditions()) return false;
-        if (!Plugin.Config.EditMode && Plugin.PartyList.Length == 0) return false;
+        if (Plugin.Config.EditMode) return true;
+
+        var party = Plugin.PartyList;
+        if (party.Length == 0)
+        {
+            return Plugin.Config.ShowSelfInPartyList || !Plugin.Config.ShowDedicatedPlayerOrb;
+        }
+
         return true;
     }
 
     protected override void PreDrawWidget()
     {
+        var scale = Plugin.Config.UiScale;
+        var members = BuildRoster();
+        var rowH    = Plugin.Config.RowHeight;
+        var rowGap  = Plugin.Config.RowGap;
+        var count   = Math.Max(1, members.Count);
+        var width   = (Plugin.Config.RowWidth + 36f) * scale;
+        var height  = (count * rowH + (count - 1) * rowGap + 24f) * scale;
+
         SizeConstraints = new WindowSizeConstraints
         {
-            MinimumSize = new Vector2(200, 80),
-            MaximumSize = new Vector2(800, 1000),
+            MinimumSize = new Vector2(200, 60) * scale,
+            MaximumSize = new Vector2(1000, 1200) * scale,
         };
 
         if (Plugin.Config.LockPosition && !Plugin.Config.EditMode)
             Flags |= ImGuiWindowFlags.NoMove | ImGuiWindowFlags.NoResize;
 
-        var members = BuildRoster();
-        var rowH    = Plugin.Config.RowHeight;
-        var rowGap  = Plugin.Config.RowGap;
-        var width   = Plugin.Config.RowWidth + 28;
-        var height  = members.Count == 0 ? 1 : members.Count * rowH + (members.Count - 1) * rowGap + 24;
-
-        Dalamud.Interface.Utility.ImGuiHelpers.ForceNextWindowMainViewport();
-        ImGui.SetNextWindowSize(new Vector2(width, height) * Plugin.Config.UiScale, ImGuiCond.Always);
+        ImGuiHelpers.ForceNextWindowMainViewport();
+        ImGui.SetNextWindowSize(new Vector2(width, height), ImGuiCond.Always);
 
         if (WindowManager.ForceReposition > 0)
             ImGui.SetNextWindowPos(Plugin.Config.Position, ImGuiCond.Always);
@@ -55,11 +65,14 @@ public class PartyBarsWindow : HudWidgetWindow
     protected override void DrawWidget()
     {
         var members = BuildRoster();
+        if (members.Count == 0 && !Plugin.Config.EditMode) return;
+
         renderer.DrawRoster(members, OnActivateRow, OnContextMenu);
     }
 
     private unsafe void OnContextMenu(KhRosterEntry entry)
     {
+        if (entry.EntityId == 0) return;
         var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentContext.Instance();
         agent->TargetObjectId = entry.EntityId;
         agent->OpenContextMenu(true, true);
@@ -68,6 +81,7 @@ public class PartyBarsWindow : HudWidgetWindow
 
     private static void OnActivateRow(KhRosterEntry entry)
     {
+        if (entry.EntityId == 0) return;
         var obj = entry.GameObject ?? Plugin.Objects.SearchByEntityId(entry.EntityId);
         if (obj is not null)
             Plugin.Targets.Target = obj;
@@ -79,19 +93,36 @@ public class PartyBarsWindow : HudWidgetWindow
         var party  = Plugin.PartyList;
         var me     = Plugin.Objects.LocalPlayer;
 
-        if (party.Length == 0 && me is not null)
+        // EditMode Preview Mockup if not in a real party
+        if (Plugin.Config.EditMode && party.Length == 0)
         {
-            roster.Add(KhRosterEntry.FromLocalPlayer(me, isTarget: true));
+            roster.Add(new KhRosterEntry { Name = me?.Name.TextValue ?? "Refia Rakkiri", JobAbbr = "PLD", Level = 100, Role = KhRole.Tank, Hp = 142000, HpMax = 142000, Mp = 10000, MpMax = 10000, IsLocal = true });
+            roster.Add(new KhRosterEntry { Name = "Alphinaud Leveilleur", JobAbbr = "SGE", Level = 100, Role = KhRole.Healer, Hp = 98000, HpMax = 110000, Mp = 8400, MpMax = 10000, ShieldPercentage = 25 });
+            roster.Add(new KhRosterEntry { Name = "Estinien Varlineau", JobAbbr = "DRG", Level = 100, Role = KhRole.Dps, Hp = 125000, HpMax = 125000, Mp = 10000, MpMax = 10000 });
+            roster.Add(new KhRosterEntry { Name = "Y'shtola Rhul", JobAbbr = "BLM", Level = 100, Role = KhRole.Dps, Hp = 62000, HpMax = 105000, Mp = 10000, MpMax = 10000, IsCasting = true, CastActionName = "Flare", CastProgress = 0.65f });
             return roster;
         }
 
+        // Solo state
+        if (party.Length == 0)
+        {
+            if (me is not null && (Plugin.Config.ShowSelfInPartyList || !Plugin.Config.ShowDedicatedPlayerOrb))
+            {
+                roster.Add(KhRosterEntry.FromLocalPlayer(me, isTarget: false));
+            }
+            return roster;
+        }
+
+        // In a party
+        bool includeSelf = Plugin.Config.ShowSelfInPartyList || !Plugin.Config.ShowDedicatedPlayerOrb;
         foreach (var member in party)
         {
-            // v0.1.11: skip the local player - the dedicated PlayerBarWindow
-            // already draws self, so listing self here produced a duplicate bar.
-            if (me is not null && member.EntityId == me.EntityId) continue;
-            roster.Add(KhRosterEntry.FromPartyMember(member, isLocal: false));
+            bool isMe = me is not null && member.EntityId == me.EntityId;
+            if (isMe && !includeSelf) continue;
+
+            roster.Add(KhRosterEntry.FromPartyMember(member, isLocal: isMe));
         }
+
         return roster;
     }
 }

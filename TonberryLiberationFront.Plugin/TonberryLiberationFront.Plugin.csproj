@@ -3,7 +3,9 @@
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <Version>2.0.0.1</Version>
+    <Version>2.0.0.2</Version>
+    <AssemblyVersion>2.0.0.2</AssemblyVersion>
+    <FileVersion>2.0.0.2</FileVersion>
     <Description>Tonberry Liberation Front Suite v2.0 - Unified HUD and Systems.</Description>
     <Authors>Refia Rakkiri - The Last Onion Knight</Authors>
     <Company>Tonberry Liberation Front</Company>
@@ -18,6 +20,29 @@
     <None Include="images\icon.png"  CopyToOutputDirectory="PreserveNewest" Condition="Exists('images\icon.png')" />
     <None Include="README.md"        CopyToOutputDirectory="PreserveNewest" Condition="Exists('README.md')" />
     <Content Include="Resources\**\*" CopyToOutputDirectory="PreserveNewest" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <Reference Include="Glasswork">
+      <HintPath>..\lib\Glasswork.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Glasswork.Glass">
+      <HintPath>..\lib\Glasswork.Glass.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Glasswork.Backend">
+      <HintPath>..\lib\Glasswork.Backend.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="Glasswork.Dalamud">
+      <HintPath>..\lib\Glasswork.Dalamud.dll</HintPath>
+      <Private>true</Private>
+    </Reference>
+    <Reference Include="TerraFX.Interop.Windows">
+      <HintPath>$(DalamudLibPath)TerraFX.Interop.Windows.dll</HintPath>
+      <Private>false</Private>
+    </Reference>
   </ItemGroup>
 
 </Project>
