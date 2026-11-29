@@ -25,7 +25,10 @@ public class PartyBarsWindow : HudWidgetWindow
         var party = Plugin.PartyList;
         if (party.Length == 0)
         {
-            return Plugin.Config.ShowSelfInPartyList || !Plugin.Config.ShowDedicatedPlayerOrb;
+            if (Plugin.Config.ShowSelfInPartyList || !Plugin.Config.ShowDedicatedPlayerOrb)
+                return true;
+
+            return KhRosterEntry.FromCompanion() != null;
         }
 
         return true;
@@ -110,6 +113,13 @@ public class PartyBarsWindow : HudWidgetWindow
             {
                 roster.Add(KhRosterEntry.FromLocalPlayer(me, isTarget: false));
             }
+
+            var companion = KhRosterEntry.FromCompanion();
+            if (companion is not null)
+            {
+                roster.Add(companion);
+            }
+
             return roster;
         }
 
@@ -121,6 +131,12 @@ public class PartyBarsWindow : HudWidgetWindow
             if (isMe && !includeSelf) continue;
 
             roster.Add(KhRosterEntry.FromPartyMember(member, isLocal: isMe));
+        }
+
+        var compInParty = KhRosterEntry.FromCompanion();
+        if (compInParty is not null)
+        {
+            roster.Add(compInParty);
         }
 
         return roster;

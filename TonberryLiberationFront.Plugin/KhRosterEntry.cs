@@ -112,6 +112,72 @@ public sealed class KhRosterEntry
         };
     }
 
+    public static unsafe KhRosterEntry? FromCompanion()
+    {
+        try
+        {
+            var uiState = FFXIVClientStructs.FFXIV.Client.Game.UI.UIState.Instance();
+            if (uiState == null) return null;
+
+            var comp = uiState->Buddy.CompanionInfo.Companion;
+            if (comp == null || uiState->Buddy.CompanionInfo.TimeLeft <= 0 || comp->EntityId == 0 || comp->MaxHealth == 0)
+                return null;
+
+            string name = uiState->Buddy.CompanionInfo.NameString;
+            if (string.IsNullOrWhiteSpace(name)) name = "Chocobo";
+
+            byte rank = uiState->Buddy.CompanionInfo.Rank;
+            var levels = uiState->Buddy.CompanionInfo.Levels;
+            KhRole role = KhRole.Other;
+            string jobAbbr = "CHO";
+            if (levels[0] > levels[1] && levels[0] > levels[2]) { role = KhRole.Tank; }
+            else if (levels[2] > levels[0] && levels[2] > levels[1]) { role = KhRole.Healer; }
+            else if (levels[1] > 0) { role = KhRole.Dps; }
+
+            var gameObj = Plugin.Objects.SearchByEntityId(comp->EntityId);
+            bool isCasting = false;
+            string castName = string.Empty;
+            float castProg = 0f;
+            byte shield = 0;
+
+            if (gameObj is IBattleChara bc && bc.IsCasting)
+            {
+                isCasting = true;
+                castProg = bc.TotalCastTime > 0 ? Math.Clamp(bc.CurrentCastTime / bc.TotalCastTime, 0f, 1f) : 0f;
+                castName = ResolveActionName(bc.CastActionId);
+            }
+            if (gameObj is ICharacter c)
+            {
+                shield = (byte)c.ShieldPercentage;
+            }
+
+            return new KhRosterEntry
+            {
+                Name = name,
+                JobAbbr = jobAbbr,
+                Level = rank > 0 ? rank : (byte)10,
+                Role = role,
+                Hp = comp->CurrentHealth,
+                HpMax = comp->MaxHealth,
+                Mp = 10000,
+                MpMax = 10000,
+                IsLocal = false,
+                IsTarget = false,
+                GameObject = gameObj,
+                EntityId = comp->EntityId,
+                ShieldPercentage = shield,
+                IsCasting = isCasting,
+                CastActionName = castName,
+                CastProgress = castProg,
+                IsOutOfRange = gameObj == null,
+            };
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
     private static string ResolveActionName(uint actionId)
     {
         if (actionId == 0) return "Casting";
