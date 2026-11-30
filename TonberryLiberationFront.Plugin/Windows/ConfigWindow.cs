@@ -136,6 +136,7 @@ public class ConfigWindow : Window
             bool v0 = cfg.ShowMpBar;       if (ImGui.Checkbox("Show MP bar", ref v0)) { cfg.ShowMpBar = v0; dirty = true; }
             bool v2 = cfg.ShowLevel;       if (ImGui.Checkbox("Show level", ref v2)) { cfg.ShowLevel = v2; dirty = true; }
             bool v3 = cfg.ShowHpPercent;   if (ImGui.Checkbox("Show HP %", ref v3)) { cfg.ShowHpPercent = v3; dirty = true; }
+            bool v4 = cfg.ShowCompanionTimer; if (ImGui.Checkbox("Show Chocobo Companion summon timer", ref v4)) { cfg.ShowCompanionTimer = v4; dirty = true; }
             bool v7 = cfg.HighlightTarget; if (ImGui.Checkbox("Highlight targeted member", ref v7)) { cfg.HighlightTarget = v7; dirty = true; }
         }
 

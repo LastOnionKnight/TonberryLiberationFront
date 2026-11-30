@@ -38,6 +38,30 @@ public sealed class KhRosterEntry
     public string CastActionName { get; init; } = string.Empty;
     public float CastProgress { get; init; } = 0f;
 
+    // Companion info
+    public bool IsCompanion { get; init; } = false;
+    public float CompanionTimeLeft { get; init; } = 0f;
+
+    public string FormattedCompanionTime
+    {
+        get
+        {
+            if (CompanionTimeLeft <= 0) return string.Empty;
+            int totalSec = (int)CompanionTimeLeft;
+            int mins = totalSec / 60;
+            int secs = totalSec % 60;
+            if (mins >= 60)
+            {
+                int hours = mins / 60;
+                int remMins = mins % 60;
+                return $"{hours}h{remMins}m";
+            }
+            if (mins >= 10)
+                return $"{mins}m";
+            return $"{mins}:{secs:D2}";
+        }
+    }
+
     public float HpFraction => HpMax == 0 ? 0f : (float)Hp / HpMax;
     public float MpFraction => MpMax == 0 ? 0f : (float)Mp / MpMax;
 
@@ -151,6 +175,8 @@ public sealed class KhRosterEntry
                 shield = (byte)c.ShieldPercentage;
             }
 
+            float timeLeft = uiState->Buddy.CompanionInfo.TimeLeft;
+
             return new KhRosterEntry
             {
                 Name = name,
@@ -163,6 +189,8 @@ public sealed class KhRosterEntry
                 MpMax = 10000,
                 IsLocal = false,
                 IsTarget = false,
+                IsCompanion = true,
+                CompanionTimeLeft = timeLeft,
                 GameObject = gameObj,
                 EntityId = comp->EntityId,
                 ShieldPercentage = shield,

@@ -3,9 +3,9 @@
   <PropertyGroup>
     <LangVersion>latest</LangVersion>
     <Nullable>enable</Nullable>
-    <Version>2.0.0.6</Version>
-    <AssemblyVersion>2.0.0.6</AssemblyVersion>
-    <FileVersion>2.0.0.6</FileVersion>
+    <Version>2.0.0.7</Version>
+    <AssemblyVersion>2.0.0.7</AssemblyVersion>
+    <FileVersion>2.0.0.7</FileVersion>
     <Description>Tonberry Liberation Front Suite v2.0 - Unified HUD and Systems.</Description>
     <Authors>Refia Rakkiri - The Last Onion Knight</Authors>
     <Company>Tonberry Liberation Front</Company>

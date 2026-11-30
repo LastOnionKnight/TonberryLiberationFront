@@ -318,13 +318,18 @@ public sealed class KhRenderer
         var hpRect = new Vector4(contentStartX, hpBarY, contentWidth, hpBarH);
         DrawHpBar(dl, hpRect, m, scale);
 
-        // Line 3: Cast Bar OR MP Bar
+        // Line 3: Cast Bar OR Companion Timer Bar OR MP Bar
         float subBarY = hpBarY + hpBarH + 3f * scale;
         float subBarH = 5f * scale;
         if (m.IsCasting && cfg.ShowCastBar)
         {
             var castRect = new Vector4(contentStartX, subBarY, contentWidth, subBarH);
             DrawCastBar(dl, castRect, m, scale);
+        }
+        else if (m.IsCompanion && m.CompanionTimeLeft > 0 && cfg.ShowCompanionTimer)
+        {
+            var timerRect = new Vector4(contentStartX, subBarY, contentWidth, subBarH);
+            DrawCompanionTimerBar(dl, timerRect, m, scale);
         }
         else if (cfg.ShowMpBar)
         {
@@ -375,13 +380,31 @@ public sealed class KhRenderer
         // Name text
         dl.AddText(new Vector2(startX, y), ImGui.GetColorU32(nameCol), m.Name);
 
+        float rightX = startX + width;
+        var font = ImGui.GetFont();
+        float fontSize = ImGui.GetFontSize() * 0.75f;
+
         // Level pill on the right
         if (cfg.ShowLevel && !m.IsDead)
         {
             string lvlTxt = $"Lv{m.Level}";
             var lvlSize = ImGui.CalcTextSize(lvlTxt) * 0.75f;
-            float lvlX = (startX + width) - lvlSize.X - 2f;
-            dl.AddText(ImGui.GetFont(), ImGui.GetFontSize() * 0.75f, new Vector2(lvlX, y + 1f), ImGui.GetColorU32(new Vector4(0.6f, 0.7f, 0.85f, 0.8f)), lvlTxt);
+            float lvlX = rightX - lvlSize.X - 2f;
+            dl.AddText(font, fontSize, new Vector2(lvlX, y + 1f), ImGui.GetColorU32(new Vector4(0.6f, 0.7f, 0.85f, 0.8f)), lvlTxt);
+            rightX = lvlX - 6f * scale;
+        }
+
+        // Companion Summon Timer Pill (e.g. "29m" or "28:45" in Warm Chocobo Gold)
+        if (m.IsCompanion && m.CompanionTimeLeft > 0 && cfg.ShowCompanionTimer)
+        {
+            string timerTxt = m.FormattedCompanionTime;
+            if (!string.IsNullOrEmpty(timerTxt))
+            {
+                var timerSize = ImGui.CalcTextSize(timerTxt) * 0.75f;
+                float timerX = rightX - timerSize.X - 2f;
+                var timerCol = ImGui.GetColorU32(cfg.ColorCompanionTimer);
+                dl.AddText(font, fontSize, new Vector2(timerX, y + 1f), timerCol, timerTxt);
+            }
         }
     }
 
@@ -482,6 +505,26 @@ public sealed class KhRenderer
             var fillMax = new Vector2(min.X + (rect.Z * frac), max.Y);
             var mpCol = cfg.ColorMp;
             dl.AddRectFilled(min, fillMax, ImGui.GetColorU32(mpCol), 2f);
+        }
+    }
+
+    private void DrawCompanionTimerBar(ImDrawListPtr dl, Vector4 rect, KhRosterEntry m, float scale)
+    {
+        var cfg = Plugin.Config;
+        var min = new Vector2(rect.X, rect.Y);
+        var max = new Vector2(rect.X + rect.Z, rect.Y + rect.W);
+
+        // Background track (dark amber)
+        dl.AddRectFilled(min, max, ImGui.GetColorU32(new Vector4(0.12f, 0.08f, 0.02f, 0.85f)), 2f * scale);
+        dl.AddRect(min, max, ImGui.GetColorU32(new Vector4(0.35f, 0.25f, 0.08f, 0.50f)), 2f * scale);
+
+        // Fill - remaining timer fraction (out of 1800s / 30m, or 3600s / 60m if fed twice)
+        float maxTime = m.CompanionTimeLeft > 1800f ? 3600f : 1800f;
+        float frac = Math.Clamp(m.CompanionTimeLeft / maxTime, 0f, 1f);
+        if (frac > 0f)
+        {
+            var fillMax = new Vector2(min.X + (rect.Z * frac), max.Y);
+            dl.AddRectFilled(min, fillMax, ImGui.GetColorU32(cfg.ColorCompanionTimer), 2f * scale);
         }
     }
 

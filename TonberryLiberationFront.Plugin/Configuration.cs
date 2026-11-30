@@ -58,6 +58,8 @@ public class Configuration : IPluginConfiguration
     public bool ShowMpBar       { get; set; } = true;
     public bool ShowLevel       { get; set; } = true;
     public bool ShowHpPercent   { get; set; } = true;
+    public bool ShowCompanionTimer { get; set; } = true;
+    public Vector4 ColorCompanionTimer { get; set; } = new(0.96f, 0.76f, 0.22f, 1.00f);
     public bool HighlightTarget { get; set; } = true;
     public bool PortraitColorByRole { get; set; } = true;
     public bool UseDalamudFontForName { get; set; } = false;
