@@ -7,6 +7,7 @@ using Glasswork;
 using Glasswork.Dalamud;
 using TonberryLiberationFront.Plugin.Windows;
 using System;
+using System.Numerics;
 using Dalamud.Bindings.ImGui;
 
 namespace TonberryLiberationFront.Plugin;
@@ -132,6 +133,13 @@ public sealed class Plugin : IDalamudPlugin
         {
             Config.EditMode = !Config.EditMode;
             Config.Save();
+        }
+        else if (args == "snap" || args == "bottom")
+        {
+            Config.Position = new Vector2(Config.PlayerBarPosition.X, Config.PlayerBarPosition.Y + (200f * Config.UiScale) + 8f);
+            WindowManager.ForceReposition = 3;
+            Config.Save();
+            Chat.Print("[TLF] Party bars snapped directly below the player orb.");
         }
         else if (args == "config")
         {

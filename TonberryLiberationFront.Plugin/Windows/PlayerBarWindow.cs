@@ -39,6 +39,8 @@ public class PlayerBarWindow : HudWidgetWindow
 
         if (WindowManager.ForceReposition > 0)
             ImGui.SetNextWindowPos(Plugin.Config.PlayerBarPosition, ImGuiCond.Always);
+        else
+            ImGui.SetNextWindowPos(Plugin.Config.PlayerBarPosition, ImGuiCond.FirstUseEver);
     }
 
     public override void PostDraw()

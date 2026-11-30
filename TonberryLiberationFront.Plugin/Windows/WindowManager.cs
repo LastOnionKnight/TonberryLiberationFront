@@ -1,6 +1,7 @@
-﻿using Dalamud.Interface.Windowing;
-using Dalamud.Bindings.ImGui;
+﻿using System;
 using System.Numerics;
+using Dalamud.Interface.Windowing;
+using Dalamud.Bindings.ImGui;
 
 namespace TonberryLiberationFront.Plugin.Windows;
 
@@ -47,6 +48,12 @@ public sealed class WindowManager
                 if (OffViewport(Plugin.Config.PlayerBarPosition, disp))
                 {
                     Plugin.Config.PlayerBarPosition = new Vector2(200, 320);
+                    moved = true;
+                }
+                if (Math.Abs(Plugin.Config.Position.X - Plugin.Config.PlayerBarPosition.X) < 40f &&
+                    Math.Abs(Plugin.Config.Position.Y - Plugin.Config.PlayerBarPosition.Y) < 40f)
+                {
+                    Plugin.Config.Position = new Vector2(Plugin.Config.PlayerBarPosition.X, Plugin.Config.PlayerBarPosition.Y + (200f * Plugin.Config.UiScale) + 8f);
                     moved = true;
                 }
                 if (moved) ForceReposition = 2;

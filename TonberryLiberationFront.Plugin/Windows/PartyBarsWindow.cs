@@ -59,6 +59,8 @@ public class PartyBarsWindow : HudWidgetWindow
 
         if (WindowManager.ForceReposition > 0)
             ImGui.SetNextWindowPos(Plugin.Config.Position, ImGuiCond.Always);
+        else
+            ImGui.SetNextWindowPos(Plugin.Config.Position, ImGuiCond.FirstUseEver);
     }
 
     public override void PostDraw()
