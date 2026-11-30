@@ -91,6 +91,7 @@ public class PlayerBarWindow : HudWidgetWindow
     private unsafe void OnContextMenu(KhRosterEntry entry)
     {
         var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentContext.Instance();
+        if (agent == null) return;
         agent->TargetObjectId = entry.EntityId;
         agent->OpenContextMenu(true, true);
         ImGui.CloseCurrentPopup();

@@ -56,8 +56,8 @@ public sealed class Plugin : IDalamudPlugin
         WindowMgr = new WindowManager();
 
         PluginInterface.UiBuilder.Draw += WindowMgr.Draw;
-        PluginInterface.UiBuilder.OpenConfigUi += () => WindowMgr.Config.Toggle();
-        PluginInterface.UiBuilder.OpenMainUi += () => Config.Enabled = !Config.Enabled;
+        PluginInterface.UiBuilder.OpenConfigUi += OnOpenConfigUi;
+        PluginInterface.UiBuilder.OpenMainUi += OnOpenMainUi;
 
         Framework.Update += OnFrameworkUpdate;
 
@@ -186,6 +186,9 @@ public sealed class Plugin : IDalamudPlugin
         Chat.Print("(copied to clipboard)");
     }
 
+    private void OnOpenConfigUi() => WindowMgr.Config.Toggle();
+    private void OnOpenMainUi() => Config.Enabled = !Config.Enabled;
+
     public unsafe void Dispose()
     {
         Framework.Update -= OnFrameworkUpdate;
@@ -208,6 +211,8 @@ public sealed class Plugin : IDalamudPlugin
         }
 
         PluginInterface.UiBuilder.Draw -= WindowMgr.Draw;
+        PluginInterface.UiBuilder.OpenConfigUi -= OnOpenConfigUi;
+        PluginInterface.UiBuilder.OpenMainUi -= OnOpenMainUi;
         CommandManager.RemoveHandler(TlfCommand);
         CommandManager.RemoveHandler(ToggleCommand);
         CommandManager.RemoveHandler(ConfigCommand);

@@ -79,6 +79,7 @@ public class PartyBarsWindow : HudWidgetWindow
     {
         if (entry.EntityId == 0) return;
         var agent = FFXIVClientStructs.FFXIV.Client.UI.Agent.AgentContext.Instance();
+        if (agent == null) return;
         agent->TargetObjectId = entry.EntityId;
         agent->OpenContextMenu(true, true);
         ImGui.CloseCurrentPopup();
