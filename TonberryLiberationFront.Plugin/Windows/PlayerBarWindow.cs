@@ -23,7 +23,7 @@ public class PlayerBarWindow : HudWidgetWindow
     protected override void PreDrawWidget()
     {
         float scale = Plugin.Config.UiScale;
-        Vector2 baseSize = new Vector2(200, 200) * scale;
+        Vector2 baseSize = new Vector2(240, 240) * scale;
 
         SizeConstraints = new WindowSizeConstraints
         {
@@ -65,7 +65,7 @@ public class PlayerBarWindow : HudWidgetWindow
         if (!Plugin.Config.EditMode && entry.EntityId != 0)
         {
             ImGui.SetCursorScreenPos(pos);
-            ImGui.InvisibleButton($"##khplayer", new Vector2(200, 200) * scale, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
+            ImGui.InvisibleButton($"##khplayer", new Vector2(240, 240) * scale, ImGuiButtonFlags.MouseButtonLeft | ImGuiButtonFlags.MouseButtonRight);
             
             if (ImGui.IsItemClicked(ImGuiMouseButton.Left))
                 OnActivateSelf(entry);

@@ -53,7 +53,7 @@ public sealed class WindowManager
                 if (Math.Abs(Plugin.Config.Position.X - Plugin.Config.PlayerBarPosition.X) < 40f &&
                     Math.Abs(Plugin.Config.Position.Y - Plugin.Config.PlayerBarPosition.Y) < 40f)
                 {
-                    Plugin.Config.Position = new Vector2(Plugin.Config.PlayerBarPosition.X, Plugin.Config.PlayerBarPosition.Y + (200f * Plugin.Config.UiScale) + 8f);
+                    Plugin.Config.Position = new Vector2(Plugin.Config.PlayerBarPosition.X, Plugin.Config.PlayerBarPosition.Y + (240f * Plugin.Config.UiScale) + 8f);
                     moved = true;
                 }
                 if (moved) ForceReposition = 2;

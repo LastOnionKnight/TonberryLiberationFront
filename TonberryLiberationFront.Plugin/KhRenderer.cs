@@ -17,7 +17,7 @@ public sealed class KhRenderer
     public void DrawPlayerFrame(Vector2 pos, KhRosterEntry m, float scale)
     {
         var dl = ImGui.GetWindowDrawList();
-        var center = pos + new Vector2(100f, 100f) * scale;
+        var center = pos + new Vector2(120f, 120f) * scale;
         
         float rOuter = 88f * scale;
         float rArc   = 76f * scale;

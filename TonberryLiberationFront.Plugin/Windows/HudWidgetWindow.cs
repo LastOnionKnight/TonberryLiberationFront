@@ -38,7 +38,13 @@ public abstract class HudWidgetWindow : Window
         Flags = DefaultWidgetFlags;
         if (Plugin.Config.EditMode) Flags &= ~ImGuiWindowFlags.NoBackground;
 
+        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
         PreDrawWidget();
+    }
+
+    public override void PostDraw()
+    {
+        ImGui.PopStyleVar();
     }
 
     protected abstract void PreDrawWidget();
@@ -46,15 +52,7 @@ public abstract class HudWidgetWindow : Window
 
     public override void Draw()
     {
-        ImGui.PushStyleVar(ImGuiStyleVar.WindowPadding, Vector2.Zero);
-        try
-        {
-            DrawWidget();
-        }
-        finally
-        {
-            ImGui.PopStyleVar();
-        }
+        DrawWidget();
 
         if (Plugin.Config.EditMode)
         {
