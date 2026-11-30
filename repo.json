@@ -1,18 +1,18 @@
 [
   {
-    "DownloadLinkUpdate": "https://github.com/LastOnionKnight/TonberryLiberationFront/releases/download/v2.0.0.3/latest.zip",
+    "DownloadLinkUpdate": "https://github.com/LastOnionKnight/TonberryLiberationFront/releases/download/v2.0.0.4/latest.zip",
     "ApplicableVersion": "any",
     "DalamudApiLevel": 15,
     "Tags": ["hud", "ui", "party", "kh", "tonberry", "liberation"],
     "Name": "Tonberry Liberation Front Suite",
-    "Description": "TLF Party Bars & HUD v2.0.0.3 — High-performance smooth party bars with ghost HP lag bars, cast bars, and non-blocking HUD hiding.",
-    "Punchline": "High-performance Kingdom Hearts party bars with smooth ghost HP and cast bars.",
+    "Description": "TLF Party Bars & HUD v2.0.0.4 — Seamless 360° circular player orb, concentric MP arc, ghost HP animations, and native battle companion Chocobo HUD tracking.",
+    "Punchline": "Kingdom Hearts dynamic HUD: full 360° player orb, ghost HP lag bars, cast bars, and Chocobo companion support.",
     "Author": "Refia Rakkiri",
     "InternalName": "KhPartyBars",
-    "DownloadLinkTesting": "https://github.com/LastOnionKnight/TonberryLiberationFront/releases/download/v2.0.0.3/latest.zip",
-    "DownloadLinkInstall": "https://github.com/LastOnionKnight/TonberryLiberationFront/releases/download/v2.0.0.3/latest.zip",
-    "AssemblyVersion": "2.0.0.3",
+    "DownloadLinkTesting": "https://github.com/LastOnionKnight/TonberryLiberationFront/releases/download/v2.0.0.4/latest.zip",
+    "DownloadLinkInstall": "https://github.com/LastOnionKnight/TonberryLiberationFront/releases/download/v2.0.0.4/latest.zip",
+    "AssemblyVersion": "2.0.0.4",
     "RepoUrl": "https://github.com/LastOnionKnight/TonberryLiberationFront",
-    "TestingAssemblyVersion": "2.0.0.3"
+    "TestingAssemblyVersion": "2.0.0.4"
   }
 ]
