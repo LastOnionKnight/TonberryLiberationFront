@@ -45,12 +45,14 @@ public class PlayerBarWindow : HudWidgetWindow
 
     public override void PostDraw()
     {
-        if (!Plugin.Config.LockPlayerBar || Plugin.Config.EditMode)
-            Plugin.Config.PlayerBarPosition = ImGui.GetWindowPos();
+        base.PostDraw();
     }
 
     protected override void DrawWidget()
     {
+        if (!Plugin.Config.LockPlayerBar || Plugin.Config.EditMode)
+            Plugin.Config.PlayerBarPosition = ImGui.GetWindowPos();
+
         var me = Plugin.Objects.LocalPlayer;
         if (me is null && !Plugin.Config.EditMode) return;
 

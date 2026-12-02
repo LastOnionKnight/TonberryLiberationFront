@@ -65,12 +65,14 @@ public class PartyBarsWindow : HudWidgetWindow
 
     public override void PostDraw()
     {
-        if (!Plugin.Config.LockPosition || Plugin.Config.EditMode)
-            Plugin.Config.Position = ImGui.GetWindowPos();
+        base.PostDraw();
     }
 
     protected override void DrawWidget()
     {
+        if (!Plugin.Config.LockPosition || Plugin.Config.EditMode)
+            Plugin.Config.Position = ImGui.GetWindowPos();
+
         if (currentRoster.Count == 0 && !Plugin.Config.EditMode) return;
         renderer.DrawRoster(currentRoster, OnActivateRow, OnContextMenu);
     }
